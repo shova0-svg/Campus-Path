@@ -22,6 +22,7 @@ import { Route as UpdatesRouteImport } from './routes/updates'
 import { Route as ShopIndexRouteImport } from './routes/shop.index'
 import { Route as ShopProductIdRouteImport } from './routes/shop.$productId'
 import { Route as ShopInboxRouteImport } from './routes/shop.inbox'
+import { Route as ShopMyRouteImport } from './routes/shop.my'
 import { Route as ShopNewRouteImport } from './routes/shop.new'
 import { Route as ShopRequestsRouteImport } from './routes/shop.requests'
 import { Route as ShopWishlistRouteImport } from './routes/shop.wishlist'
@@ -91,6 +92,11 @@ const ShopInboxRoute = ShopInboxRouteImport.update({
   path: '/inbox',
   getParentRoute: () => ShopRoute,
 } as any)
+const ShopMyRoute = ShopMyRouteImport.update({
+  id: '/my',
+  path: '/my',
+  getParentRoute: () => ShopRoute,
+} as any)
 const ShopNewRoute = ShopNewRouteImport.update({
   id: '/new',
   path: '/new',
@@ -120,6 +126,7 @@ export interface FileRoutesByFullPath {
   '/updates': typeof UpdatesRoute
   '/shop/$productId': typeof ShopProductIdRoute
   '/shop/inbox': typeof ShopInboxRoute
+  '/shop/my': typeof ShopMyRoute
   '/shop/new': typeof ShopNewRoute
   '/shop/requests': typeof ShopRequestsRoute
   '/shop/wishlist': typeof ShopWishlistRoute
@@ -137,6 +144,7 @@ export interface FileRoutesByTo {
   '/updates': typeof UpdatesRoute
   '/shop/$productId': typeof ShopProductIdRoute
   '/shop/inbox': typeof ShopInboxRoute
+  '/shop/my': typeof ShopMyRoute
   '/shop/new': typeof ShopNewRoute
   '/shop/requests': typeof ShopRequestsRoute
   '/shop/wishlist': typeof ShopWishlistRoute
@@ -156,6 +164,7 @@ export interface FileRoutesById {
   '/updates': typeof UpdatesRoute
   '/shop/$productId': typeof ShopProductIdRoute
   '/shop/inbox': typeof ShopInboxRoute
+  '/shop/my': typeof ShopMyRoute
   '/shop/new': typeof ShopNewRoute
   '/shop/requests': typeof ShopRequestsRoute
   '/shop/wishlist': typeof ShopWishlistRoute
@@ -176,6 +185,7 @@ export interface FileRouteTypes {
     | '/updates'
     | '/shop/$productId'
     | '/shop/inbox'
+    | '/shop/my'
     | '/shop/new'
     | '/shop/requests'
     | '/shop/wishlist'
@@ -193,6 +203,7 @@ export interface FileRouteTypes {
     | '/updates'
     | '/shop/$productId'
     | '/shop/inbox'
+    | '/shop/my'
     | '/shop/new'
     | '/shop/requests'
     | '/shop/wishlist'
@@ -211,6 +222,7 @@ export interface FileRouteTypes {
     | '/updates'
     | '/shop/$productId'
     | '/shop/inbox'
+    | '/shop/my'
     | '/shop/new'
     | '/shop/requests'
     | '/shop/wishlist'
@@ -323,6 +335,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopInboxRouteImport
       parentRoute: typeof ShopRoute
     }
+    '/shop/my': {
+      id: '/shop/my'
+      path: '/my'
+      fullPath: '/shop/my'
+      preLoaderRoute: typeof ShopMyRouteImport
+      parentRoute: typeof ShopRoute
+    }
     '/shop/new': {
       id: '/shop/new'
       path: '/new'
@@ -350,6 +369,7 @@ declare module '@tanstack/react-router' {
 interface ShopRouteChildren {
   ShopProductIdRoute: typeof ShopProductIdRoute
   ShopInboxRoute: typeof ShopInboxRoute
+  ShopMyRoute: typeof ShopMyRoute
   ShopNewRoute: typeof ShopNewRoute
   ShopRequestsRoute: typeof ShopRequestsRoute
   ShopWishlistRoute: typeof ShopWishlistRoute
@@ -359,6 +379,7 @@ interface ShopRouteChildren {
 const ShopRouteChildren: ShopRouteChildren = {
   ShopProductIdRoute: ShopProductIdRoute,
   ShopInboxRoute: ShopInboxRoute,
+  ShopMyRoute: ShopMyRoute,
   ShopNewRoute: ShopNewRoute,
   ShopRequestsRoute: ShopRequestsRoute,
   ShopWishlistRoute: ShopWishlistRoute,

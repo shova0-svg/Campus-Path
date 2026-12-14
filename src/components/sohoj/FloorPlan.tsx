@@ -54,21 +54,58 @@ export function FloorPlan({ location }: { location: CampusLocation }) {
         aria-label={`Floor plan highlighting ${location.name}`}
       >
         {/* Building outline */}
-        <rect x="6" y="8" width="328" height="220" rx="14" className="fill-background stroke-border" strokeWidth="1.5" />
+        <rect
+          x="6"
+          y="8"
+          width="328"
+          height="220"
+          rx="14"
+          className="fill-background stroke-border"
+          strokeWidth="1.5"
+        />
 
         {/* Corridor */}
         <rect x="10" y={CORR_Y} width="320" height={CORR_H} rx="6" className="fill-muted" />
-        <text x="300" y={corridorMid + 3} textAnchor="end" className="fill-muted-foreground" fontSize="8" letterSpacing="2">
+        <text
+          x="300"
+          y={corridorMid + 3}
+          textAnchor="end"
+          className="fill-muted-foreground"
+          fontSize="8"
+          letterSpacing="2"
+        >
           CORRIDOR
         </text>
 
         {/* Stairs */}
         <g>
-          <rect x="12" y="18" width="56" height={ROOM_H} rx="6" className="fill-primary-soft stroke-primary/30" />
+          <rect
+            x="12"
+            y="18"
+            width="56"
+            height={ROOM_H}
+            rx="6"
+            className="fill-primary-soft stroke-primary/30"
+          />
           {[0, 1, 2, 3, 4, 5].map((s) => (
-            <line key={s} x1="20" x2="60" y1={28 + s * 9} y2={28 + s * 9} className="stroke-primary/40" strokeWidth="1.5" />
+            <line
+              key={s}
+              x1="20"
+              x2="60"
+              y1={28 + s * 9}
+              y2={28 + s * 9}
+              className="stroke-primary/40"
+              strokeWidth="1.5"
+            />
           ))}
-          <text x="40" y={ROOM_H + 12} textAnchor="middle" className="fill-primary" fontSize="8" fontWeight="700">
+          <text
+            x="40"
+            y={ROOM_H + 12}
+            textAnchor="middle"
+            className="fill-primary"
+            fontSize="8"
+            fontWeight="700"
+          >
             STAIRS
           </text>
         </g>
@@ -81,9 +118,30 @@ export function FloorPlan({ location }: { location: CampusLocation }) {
           if (isTarget) return null;
           return (
             <g key={`${i}-${top}`}>
-              <rect x={x} y={y} width={ROOM_W} height={ROOM_H} rx="6" className="fill-card stroke-border" strokeWidth="1.2" />
-              <rect x={x + ROOM_W / 2 - 8} y={top ? y + ROOM_H - 2 : y - 1} width="16" height="3" rx="1" className="fill-border" />
-              <text x={x + ROOM_W / 2} y={y + ROOM_H / 2 + 3} textAnchor="middle" className="fill-muted-foreground" fontSize="9">
+              <rect
+                x={x}
+                y={y}
+                width={ROOM_W}
+                height={ROOM_H}
+                rx="6"
+                className="fill-card stroke-border"
+                strokeWidth="1.2"
+              />
+              <rect
+                x={x + ROOM_W / 2 - 8}
+                y={top ? y + ROOM_H - 2 : y - 1}
+                width="16"
+                height="3"
+                rx="1"
+                className="fill-border"
+              />
+              <text
+                x={x + ROOM_W / 2}
+                y={y + ROOM_H / 2 + 3}
+                textAnchor="middle"
+                className="fill-muted-foreground"
+                fontSize="9"
+              >
                 {n}
               </text>
             </g>
@@ -103,7 +161,13 @@ export function FloorPlan({ location }: { location: CampusLocation }) {
         </g>
 
         {/* Route */}
-        <path d={routePath} className="fill-none stroke-primary/20" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+        <path
+          d={routePath}
+          className="fill-none stroke-primary/20"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
         <path
           d={routePath}
           className="fill-none stroke-primary"
@@ -116,7 +180,13 @@ export function FloorPlan({ location }: { location: CampusLocation }) {
 
         {/* Start dot */}
         <circle cx="40" cy={corridorMid} r="9" className="fill-primary/15" />
-        <circle cx="40" cy={corridorMid} r="5" className="fill-primary stroke-card" strokeWidth="2" />
+        <circle
+          cx="40"
+          cy={corridorMid}
+          r="5"
+          className="fill-primary stroke-card"
+          strokeWidth="2"
+        />
 
         {/* Target room */}
         <g>
@@ -151,7 +221,13 @@ export function FloorPlan({ location }: { location: CampusLocation }) {
               {line}
             </text>
           ))}
-          <circle cx={targetCenter} cy={doorY} r="4" className="fill-emerald stroke-card" strokeWidth="2" />
+          <circle
+            cx={targetCenter}
+            cy={doorY}
+            r="4"
+            className="fill-emerald stroke-card"
+            strokeWidth="2"
+          />
         </g>
       </svg>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] text-muted-foreground">

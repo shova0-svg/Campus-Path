@@ -930,7 +930,7 @@ Deno.serve(async (req) => {
         answer = result.content || NOT_FOUND;
         break;
       }
-      let repairNeeded = false;
+      const repairNeeded = false;
       for (const call of toolCalls) {
         const toolName = String(call.name ?? "");
         const dateTool = [

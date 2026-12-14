@@ -19,7 +19,11 @@ export function ShopImage({ src, alt, className, imgClassName }: Props) {
         <div className="absolute inset-0 animate-pulse bg-muted" aria-hidden="true" />
       )}
       {state === "error" ? (
-        <div className="absolute inset-0 grid place-items-center text-muted-foreground" role="img" aria-label={`${alt} — image unavailable`}>
+        <div
+          className="absolute inset-0 grid place-items-center text-muted-foreground"
+          role="img"
+          aria-label={`${alt} — image unavailable`}
+        >
           <ImageOff className="size-8" />
         </div>
       ) : (
