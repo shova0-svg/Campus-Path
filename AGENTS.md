@@ -20,6 +20,11 @@ use the editor.
   Ask Lovable to change the schema.
 - **Generated files.** Do not edit a file whose header says it is automatically
   generated.
+- **Lint.** `npm run lint` must exit 0. `src/integrations/supabase/**` is excluded from the
+  `prettier/prettier` rule only (it is CLI-vendor code); all other lint rules still apply there.
+  Run `npm run lint -- --fix` before committing, and keep the two rule relaxations
+  (`react-refresh/only-export-components`, `react-hooks/exhaustive-deps`) scoped to the specific
+  files listed in the lint section — never turn them off globally.
 - **AI gateway.** Keep model calls on Lovable's gateway, and keep
   `LOVABLE_API_KEY` out of browser code.
 - **Connectors.** Lovable provides native connectors. `list_connectors` shows
@@ -137,41 +142,175 @@ use the editor.
 - `src/lib/shop-image.ts` is the single URL helper: accepts storage paths, `/shop-images/...` prefixes and legacy full URLs without double-prefixing. `imageUrl()` in repo delegates to it. `ShopImage` reserves aspect ratio, shows skeleton while loading and an icon placeholder on error; used on cards, detail carousel, My Shop and seller page.
 - Upload validates blob size/MIME and uploads with the real type (webp/png/jpg) instead of always labeling webp; a failed upload aborts the product save with a bilingual error and keeps form data. Migration `20261126000014_shop_image_paths_repair.sql` normalizes legacy full-URL values (dry run: 0 rows). Storage RLS unchanged.
 
-## Campus Shop storefront (Phase 4)
+## Campus Shop storefront (Phase 4 — superseded, see Basic shop below)
 
 - Migrations `20261126000012_shop_wishlist.sql` + `...13_shop_wishlist_default.sql`: per-user wishlist with `user_id DEFAULT auth.uid()`, RLS owner-only. No other RLS/request rules changed in this phase.
 - `/shop` redesigned: sticky search + segments (Home/Wishlist/Requests/My Shop), category icon row, New arrivals / Under ৳500 / Old Books / Recently viewed rails, main grid, filter bottom sheet, floating +Sell button. Product detail: zoomable carousel, clickable seller card → `/shop/seller/$sellerId`, similar products, share, sticky Wishlist/Contact/Request bar. `/shop/wishlist` and public seller page added. Wishlist RLS check (2 users + anon): 6/6 passed.
+- The `/shop/seller/$sellerId` route and the seller **profile** model were removed in `b179ac1` and stay removed. The **My Shop segment** is back (see "Seller management dashboard"); the current `/shop` segments are Home / Wishlist / Requests / My Shop.
 
 ## Campus Shop purchase requests (Phase 3)
 
 - Migrations `20261126000008_shop_requests.sql` (`purchase_requests`, `notifications` inbox, RLS, status guard/effects, 5-pending rate limit, one active request/product), `...09_shop_request_defaults.sql` (`buyer_id default auth.uid()`), `...10_shop_request_notify_buyer.sql` (buyer notification on submit). No payments.
-- Product page has **Request to Buy**; `/shop/requests` is the buyer view (cancel pending); `/shop/my` has an **Orders / Requests** tab (accept, reject, complete + safety note); `/shop/inbox` is the notification inbox. Live RLS check (seller/buyer/other/banned): 10/10 passed.
+- Product page has **Request to Buy**; `/shop/requests` is the buyer view (cancel pending); `/shop/my` **had** an **Orders / Requests** tab (accept, reject, complete + safety note)
+- **The seller-side Orders tab was removed together with `/shop/my`.** `listIncomingRequests()` and `updateRequest()` still exist in `src/lib/repo/shopRequests.ts` but are now dead code — a seller can no longer accept/reject/complete a request from the UI. See `PROJECT_STATUS.md`.; `/shop/inbox` is the notification inbox. Live RLS check (seller/buyer/other/banned): 10/10 passed.
 
-## Campus Shop home access
+## Campus Shop home access (superseded — see Basic shop below)
 
-- `/shop` is browsable by every signed-in user even without a `shop_profiles` row; the seller gate lives only on `/shop/new` and `/shop/my`. When no profile is found, the home feed shows a small "Sell something? Set up your shop first" link instead of replacing the marketplace. Verified live with a profile-less user: feed + `Basic Electronics Book` visible, no gate.
-- The "Create shop" loop was a stale JWT: the cached identity made the UI look signed in while RLS saw an anon user, so the seller profile was invisible. `useAuth` now validates the session with `getUser()` on boot and clears stale caches; `useShopProfile` caches the last profile per user so a transient lookup failure cannot reopen the gate. My Shop edit validates title/price/quantity, and delete failures now show a toast instead of failing silently.
-- Any signed-in student can become a seller: `/shop/my` and `/shop/new` render `ShopAccessGate` inline when no profile exists, so creating the shop leads straight to the dashboard/product form (no dead-end "Go to Shop"). Verified live: setup → dashboard → Add product form. `public/sw.js` cache bumped to v12.
+- `/shop` is browsable by every signed-in user even without a `shop_profiles` row; the seller gate lived only on `/shop/new` and `/shop/my`. When no profile is found, the home feed shows a small "Sell something? Set up your shop first" link instead of replacing the marketplace. Verified live with a profile-less user: feed + `Basic Electronics Book` visible, no gate.
+- The "Create shop" loop was a stale JWT: the cached identity made the UI look signed in while RLS saw an anon user, so the seller profile was invisible. `useAuth` now validates the session with `getUser()` on boot and clears stale caches; `useShopProfile` cached the last profile per user so a transient lookup failure could not reopen the gate. My Shop edit validates title/price/quantity, and delete failures now show a toast instead of failing silently.
+- Any signed-in student can become a seller: `/shop/my` and `/shop/new` rendered `ShopAccessGate` inline when no profile existed, so creating the shop leads straight to the dashboard/product form (no dead-end "Go to Shop"). Verified live: setup → dashboard → Add product form. `public/sw.js` cache bumped to v12.
+- **SUPERSEDED by "Basic shop (current)": `useShopProfile`, `ShopAccessGate` and the `/shop/my` route were all deleted.** The "Create shop" / "Could not load shop profile" error can no longer occur because the profile lookup is no longer on any page.
 
-## My Shop seller flow (superseded — see Basic shop below)
+## My Shop seller flow (REMOVED — see Basic shop below)
 
 - `useShopProfile` separates "still loading", "query error" (friendly message + short Ref + Retry) and "confirmed no row" (setup form only then). `getMyShopProfile()` now throws instead of swallowing errors. Setup validates BD mobile (`01XXXXXXXXX`/`+8801XXXXXXXXX`), tolerates a failed photo upload (profile still created, retry in Edit), and refreshes the dashboard on success.
-- Dashboard: header + Edit profile (name/phone/WhatsApp/photo/show_phone), prominent Add product, stats (active/sold/hidden), status tabs, product rows with thumbnail/title/price/qty/category/date/status chip, quick status dropdown, full Edit via `/shop/new?edit=<id>`, Delete with confirm, skeleton/empty/error+Retry states. Product form supports title, integer BDT price, negotiable, category, condition, quantity, description, pickup location, status, 5 images with cover/remove. Delete removes product + storage images.
+- **Historical (the deleted profile-based dashboard).** The current `/shop/my` is simpler: no shop profile, no avatar, no bio — just listings + requests. Header + Edit profile (name/phone/WhatsApp/photo/show_phone), prominent Add product, stats (active/sold/hidden), status tabs, product rows with thumbnail/title/price/qty/category/date/status chip, quick status dropdown, full Edit via `/shop/new?edit=<id>`, Delete with confirm, skeleton/empty/error+Retry states. Product form supports title, integer BDT price, negotiable, category, condition, quantity, description, pickup location, status, 5 images with cover/remove. Delete removes product + storage images.
 - Migrations `20261127000001_shop_my_shop.sql` (`show_phone`, `pickup_location`, hidden status, contact RPC phone gate, 2 MB bucket + update policy) and `20261127000002_shop_sold_visibility.sql` (sold visible with badge; hidden owner-only).
 - Full-usability migrations `20261127000003_shop_full_usability.sql` (`price_bdt`, `sold_at`, status active/reserved/sold/hidden, condition new/like_new/used, 1–5 images, title 1–100, BD phone checks, 30 active + 10/day guard, revoke anon grants, PGRST reload) and `20261127000004_shop_categories.sql` (10 categories, default active). `supabase migration list --remote`: local = remote for all; `supabase db lint`: no schema errors. Schema backup kept at gitignored `supabase/backup-2026-11-27.sql` (SQL extraction; `db dump` needs Docker here).
 - Profile errors now log `{refId, status, code, message, hint}` via `console.error("shop profile load failed")`; debug details render only in DEV or `?debug=1`. Live backend proof with two temp users: 29/29 PASS (profile, 2-image upload, add/edit/status Active→Reserved→Sold→Hidden, visibility, phone gate, RLS write denial, bucket denial, anon denial, daily limit, delete + storage cleanup); headless browser smoke: setup form → dashboard, no console errors. Cleanup removed both users and their objects.
 
+## Shop request / status fixes (live-verified 2026-12-14)
+
+- **Root cause.** Migration `20261127000003_shop_full_usability.sql` renamed the `shop_products.status`
+  set from `('available','reserved','sold','removed')` to `('active','reserved','sold','hidden')` and
+  rewrote the counter triggers — but it **did not rewrite** the purchase-request trigger functions,
+  the view-counter function, or the report RLS policy. Those kept filtering on the legacy
+  `'available'` value, so every live listing fell through the filter.
+- **Bug B10 (High) — "Request to Buy" was broken on every normally-listed product.**
+  `purchase_request_guard()` rejected with _"Product is not available"_ because it only allowed
+  `status in ('available','reserved')`. Fixed by
+  `supabase/migrations/20261128000001_shop_request_active_status.sql`, which replaces
+  `purchase_request_guard()` and `purchase_request_effects()` with `'active'`-aware versions
+  (`active`/`reserved` for the guard; `reserved` on accept, `sold` + stock decrement on complete).
+- **Bug B11 (Medium) — view counter and report policy silently did nothing.**
+  `shop_increment_views(uuid)` only counted views for `'available'` products, so `views` never
+  incremented on live listings; and the RLS policy _"shop reports insert"_ required the reported
+  product to be `'available'`, so reporting an active listing was rejected by RLS. Fixed by
+  `supabase/migrations/20261128000002_shop_active_status_audit_fixes.sql`.
+- **Both migrations are applied** to the linked project `trdefthkfdnchbgshgvk` (production).
+  Local = remote = **39** migrations. The old Lovable backend (`fyubfnydikyrlsifuwmr`) is **not**
+  the live one; `.env` now points at `trdefthkfdnchbgshgvk` and the previous values are kept in
+  `.env.bak.lovable-project`.
+- **Live verification (10/10 PASS)** against the real PostgREST API with two signed-in accounts:
+  listing create, request create on an `'active'` product, view counter 0 → 1, report insert,
+  seller-cannot-report-own (403), seller accept (200), product → `reserved`, seller complete (200),
+  product → `sold` with qty 5 → 4, buyer-cannot-accept-own (400). Temp users and rows deleted;
+  leftover counts verified `0`.
+
+### Verifying RLS against the live database
+
+- `supabase db query --remote` connects as **`supabase_read_only_user`**, which has
+  **`rolbypassrls = true`**. SQL run that way **bypasses RLS completely** — RLS-dependent
+  assertions made through the CLI are meaningless (they will wrongly report that a denied write
+  succeeded).
+- `set local role <role>` is refused (_"permission denied to set role"_), and
+  `supabase_read_only_user` cannot be granted to another role (_"reserved role, only superusers can
+  modify it"_). There is no way to lower the CLI's privilege.
+- **Therefore: verify RLS through the PostgREST API with a real signed-in user.** Create the
+  account directly in `auth.users` (see below), then call the REST endpoints with that user's
+  bearer token — the API runs as `authenticated`, so RLS applies.
+- Creating a user by hand requires `confirmation_token`, `recovery_token`, `email_change_token_new`,
+  `email_change_token_current`, `email_change` and `phone_change` to be `''` (not NULL) or GoTrue
+  fails with _"Database error querying schema"_. `phone` must stay **NULL** — it has a unique index
+  and `''` collides. `confirmed_at` is a generated column and cannot be set directly.
+- `supabase db dump --remote` needs Docker, which is **not** available on this machine. Use
+  `supabase db query --remote` for introspection instead.
+
+### Browser journey test
+
+`scripts/shop-journey.mjs` drives the real app in Chrome against the live backend and walks the
+whole seller journey (create listing → My Shop → status change → edit → buyer request →
+Accept/Complete → Relist → Reject → delete). **31/31 checks pass.**
+
+```sh
+npm run dev -- --port 5177            # in one terminal
+set -a && . ./.env && set +a           # load SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY
+npm run test:journey                   # BASE_URL overrides the default http://localhost:5177
+```
+
+The journey is **fully self-contained**: it seeds the two test accounts itself, runs the flow, and
+deletes everything it created — including the accounts — in a `finally` block that also runs when the
+run fails part-way. No manual setup and no service-role key is needed; it talks to the project
+through the Supabase CLI. Verified: two consecutive runs both passed 31/31, and the leftover counts
+afterwards were `accounts_left=0`, `products_left=0`, `requests_left=0`, `reports_left=0`.
+
+- **Seeding:** `scripts/journey-seed.sql` — idempotent (safe to run repeatedly; fixed UUIDs mean a
+  re-run reuses the same rows instead of piling up accounts). Run it on its own with
+  `SUPABASE_PROJECT_ID=<ref> supabase db query --remote --yes --file scripts/journey-seed.sql`.
+- **Cleanup:** `scripts/journey-cleanup.sql` — every delete is scoped to the two journey account
+  ids, so it can never touch a real user's rows.
+- `SKIP_SEED=1` reuses accounts that already exist; `SKIP_CLEANUP=1` leaves the data in place for
+  debugging.
+- **`playwright-core` is a dev dependency** (`^1.66.0`). The script picks its browser from
+  `JOURNEY_CHROME`: `bundled` uses the Playwright-managed Chromium, `chrome` uses the system Chrome,
+  and `auto` (the default) tries bundled first and falls back to system Chrome. `auto` means a
+  developer without the Playwright browser cache still gets a run.
+- **The buyer needs a separate browser context.** A shared context carries the seller's cookie, so
+  the buyer would still be signed in as the seller.
+- **Test accounts:** `journey_seller@rptest.com` / `journey_buyer@rptest.com`, password
+  `Journey!23456789`. They are created by inserting into `auth.users` directly — the signup endpoint
+  is email-rate-limited, and a hand-written `auth.users` row needs `confirmation_token`,
+  `recovery_token`, `email_change_token_new`, `email_change_token_current`, `email_change` and
+  `phone_change` set to `''` (not NULL), while `phone` must stay NULL. A matching `auth.identities`
+  row is required or GoTrue cannot resolve the provider for a password sign-in.
+- **Do not verify a seeded password with `crypt()` in the CLI.** `crypt(x, gen_salt('bf'))` is not
+  self-consistent across two calls in one session, so an equality check reports a false mismatch.
+  Verify through the real auth API instead:
+  `POST $SUPABASE_URL/auth/v1/token?grant_type=password` → expect HTTP 200 and the fixed account id.
+- **A valid BD phone is required** by the post form — the journey fills `01712345678`.
+- Screenshots are written to `/tmp/journey-shots` (override with `SHOT_DIR`).
+
+### CI workflow
+
+`.github/workflows/shop-journey.yml` runs the same journey on GitHub Actions against the live
+Supabase project: `npm ci` → install the Supabase CLI → `npx playwright install --with-deps
+chromium` → `npm run build` → start the dev server → `npm run test:journey` → cleanup → upload the
+screenshots as an artifact.
+
+**Required repository secrets** (Settings → Secrets and variables → Actions):
+
+| Secret                     | Why                                                                                                                                                                                                            |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_ACCESS_TOKEN`    | Personal access token for the Supabase CLI. Locally the CLI keeps this in the **macOS Keychain** (service `Supabase CLI`, account `supabase`), so a CI runner has no way to authenticate without this env var. |
+| `SUPABASE_PROJECT_ID`      | The project ref the journey runs against.                                                                                                                                                                      |
+| `SUPABASE_URL`             | Project URL, e.g. `https://<ref>.supabase.co`.                                                                                                                                                                 |
+| `SUPABASE_PUBLISHABLE_KEY` | The anon/publishable key.                                                                                                                                                                                      |
+
+`SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are not sensitive, but they are kept as secrets so
+the workflow file carries no environment-specific values.
+
+- The cleanup step uses `if: always()`, so a crashed or cancelled run still leaves the project clean.
+- The screenshot upload also uses `if: always()`, so a failed run still produces visual evidence.
+- `concurrency` cancels superseded runs, because two runs cannot safely share the live project.
+
+This journey found three defects the unit tests and the API checks had both missed — see bugs
+B12 (editing a listing always failed on photo validation), B13 (edit mode mislabelled as a new
+listing) and B14 (dead `EditDialog`) in `PROJECT_STATUS.md`.
+
 ## Basic shop (current)
 
-- No seller profile and no My Shop page: any signed-in student opens `/shop/new` directly and posts a product. Contact phone/WhatsApp are stored on `shop_products` (`contact_phone`, `contact_whatsapp`) and shown publicly on the product detail page. Profile setup, seller dashboard, seller page, edit/status/delete UI, and their components/routes/hook were removed.
-- Migration `20261127000005_shop_basic.sql` adds product contact columns (BD phone checks) and lets any authenticated non-banned user insert without a `shop_profiles` row; anon still has no write access. Live proof: seller with zero profiles inserted product 201; second signed-in buyer read title/price/qty/category/status/pickup/phone/WhatsApp (200). Browser smoke: `/shop/new` opens the form with no setup gate and no console errors. SW cache v15; shop routes precached (My Shop removed).
+- No seller profile: any signed-in student opens `/shop/new` directly and posts a product. (The My Shop **page** is back — as a plain listings dashboard, not a profile setup step.) Contact phone/WhatsApp are stored on `shop_products` (`contact_phone`, `contact_whatsapp`) and shown publicly on the product detail page. Profile setup and the seller **page** were removed; the seller **dashboard** is restored at `/shop/my` (see "Seller management dashboard").
+- Migration `20261127000005_shop_basic.sql` adds product contact columns (BD phone checks) and lets any authenticated non-banned user insert without a `shop_profiles` row; anon still has no write access. Live proof: seller with zero profiles inserted product 201; second signed-in buyer read title/price/qty/category/status/pickup/phone/WhatsApp (200). Browser smoke: `/shop/new` opens the form with no setup gate and no console errors. SW cache v16; shop routes precached including `/shop/my`.
+- **The last known bug "Shop → My Shop showed 'Could not load shop profile'" is resolved by deletion, not by a fix** — there is no My Shop page and no seller-profile lookup on any page. `getMyShopProfile()` / `saveShopProfile()` / `getShopPublicProfile()` / `getSellerContact()` / `uploadShopAvatar()` still exist in `src/lib/repo/shop.ts` but are **dead code** (no UI imports them). `src/test/shop-flow.test.tsx` and `src/test/shop-ui.test.ts` assert that the gate and the route stay gone.
+- **Seller management is restored** (see "Seller management dashboard" below). `listMyProducts`, `updateProduct`, `setProductStatus`, `deleteProduct` and `relistProduct` are now used by `/shop/my`.
 
-## Campus Shop seller dashboard (Phase 2)
+## Seller management dashboard (restored)
+
+- `/shop/my` (`src/routes/shop.my.tsx`) is the seller's own dashboard: a **Listings** tab (own products only, status filter, quick status change, title/price/quantity edit, delete with confirm, relist a sold item) and a **Requests** tab (incoming purchase requests with Accept / Reject / Mark completed).
+- **No seller profile and no setup gate.** The seller-profile model stays deleted: `/shop/my` never calls `useShopProfile`, `ShopAccessGate` or `saveShopProfile`. A student posts an item and manages it from the same place.
+- Entry point: the **My Shop** segment in the `/shop` segment bar (`src/routes/shop.index.tsx`).
+- `/shop/new?edit=<productId>` prefills the post form with the seller's own listing and saves through `updateProduct` instead of `createProduct`. The `edit` param is read via `Route.useSearch()` with a typed `validateSearch`.
+- RLS already allowed all of this — `shop products update` (`seller_id = auth.uid()` and not banned, or institute admin), `shop products delete`, and `requests parties update` plus the `purchase_request_guard()` trigger that only permits a seller `pending → accepted|rejected` and `accepted → completed`. **No migration was needed.** The client mirrors the trigger in `allowedTransition()` (`src/lib/shop-requests.ts`), so the UI never offers a transition the DB would reject.
+- `updateProduct` now also patches `contact_phone` / `contact_whatsapp`, which the old seller flow did not need.
+- `public/sw.js` cache bumped to **v16** and `/shop/my` added to the precache list.
+- Tests: `src/test/shop-my-ui.test.tsx` (6 render tests — header/tabs/actions render, own products listed, empty state, retryable error, status change calls the repo, Accept/Reject offered for a pending request), `src/test/shop-seller.test.ts` (6 repo/transition tests). `src/test/shop-ui.test.ts` and `src/test/shop-flow.test.tsx` were updated — they previously asserted that `/shop/my` did **not** exist.
+
+## Campus Shop seller dashboard (Phase 2 — REMOVED, see Basic shop below)
 
 - Migrations `20261126000005_shop_seller_dashboard.sql` (`quantity`, `views`, stock→sold trigger, sold counter, view RPC, banned-seller update policy), `...06_shop_counter_fix.sql` (internal counter update allowed), `...07_shop_ban_check.sql` (ban check via `shop_is_banned()`).
 - `/shop/my` dashboard: profile header + stats, status tabs, edit/delete/reserve/out-of-stock/relist, edit-profile dialog. Entry via **My Shop** on `/shop`. Product detail counts a view once via RPC. Live RLS check (seller/other/buyer/banned): 9/9 passed.
 
-## Campus Shop profiles (Phase 1)
+## Campus Shop profiles (Phase 1 — REMOVED, see Basic shop below)
 
 - Migration `20261126000003_shop_profiles.sql` (+ `...04_shop_contact_rule.sql`): `shop_profiles` replaces per-product contact fields (backfilled from first product). Public fields via `shop_public_profile()` RPC; phone via `shop_seller_contact()` (authenticated only). Selling requires a profile; bans still block. Google sign-in reused from `src/lib/supabase-auth.ts` — no second auth system.
 - `/shop` gates signed-out users with "Continue with Google" and first-time sellers with `ShopAccessGate`; `/shop/new` also requires a profile. Live RLS check (seller/buyer/other/banned): 8/8 passed.
@@ -235,6 +374,132 @@ use the editor.
 - Vault secret `campus_path_cron_key` must hold the same `CRON_SECRET` value; the cron job reads it from `vault.decrypted_secrets` so no key is stored in `cron.job`.
 - Dedupe: `notification_log` unique `(user_id, kind, class_key)` prevents a repeat for the same class/day.
 - Debug: call the function with `Authorization: Bearer <CRON_SECRET>` and `?dryRun=1[&now=ISO]` to preview due reminders without sending.
+
+## Verified architecture reference (audited 2026-11-28)
+
+> Everything below was read directly from the code on `main` @ `34c6008`. Where it
+> disagrees with an older section above, **this section wins**. Full feature matrix
+> in `PROJECT_STATUS.md`.
+
+### Commands and current check status
+
+```sh
+npm i && npm run dev        # dev server
+npm test                    # Vitest
+npx tsc --noEmit            # typecheck
+npm run lint                # ESLint + Prettier
+npm run build               # production build
+npm run icons               # regenerate PWA icons / og-image from public/brand/*.svg
+```
+
+| Check              | Result on `34c6008`                                             |
+| ------------------ | --------------------------------------------------------------- |
+| `npx tsc --noEmit` | **PASS** — exit 0, zero errors                                  |
+| `npm test`         | **PASS** — 30 files, 223 tests, all green (~2.6 s)              |
+| `npm run lint`     | **PASS** — exit 0, zero problems (after the lint cleanup below) |
+
+Lint breakdown — **now clean**. `npm run lint` exits 0 with no output:
+
+| Rule                                   | Was         | Now | How                                                                                                                                                                                                                                                                                                          |
+| -------------------------------------- | ----------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `prettier/prettier`                    | 1280 errors | 0   | `eslint --fix` reformatted 24 hand-written files. `src/integrations/supabase/**` is excluded from this rule **only** — it is CLI-vendor code (`types.ts` is regenerated by `supabase gen types`, so formatting it is churn the next generation would undo). Every other rule still applies to that directory |
+| `prefer-const`                         | 1 error     | 0   | `supabase/functions/campus-ai/index.ts:933` — `repairNeeded` is assigned once and only read, so `const` is correct                                                                                                                                                                                           |
+| `react-refresh/only-export-components` | 7 warnings  | 0   | The shadcn/ui files export a variant helper (`buttonVariants`, `badgeVariants`) or hook (`useFormField`, `useSidebar`) next to the component — the upstream shadcn layout. Scoped off for `src/components/ui/**` and `src/hooks/use-auth.tsx`                                                                |
+| `react-hooks/exhaustive-deps`          | 5 warnings  | 0   | Each effect intentionally depends on a narrow stable slice (`profile?.instituteId`, `assignment?.id`, `user?.id`) rather than the whole object, so it does not re-run on unrelated identity changes; `student.tsx` is a mount-only effect by design. Scoped off for those 5 files only                       |
+
+**Both relaxations are scoped by file path, never global.** `react-hooks/exhaustive-deps` and
+`react-refresh/only-export-components` still fire everywhere else — verified with a deliberate probe
+file, which correctly reported both rules.
+
+**The reformat was proven non-semantic:** for every auto-fixed file, the pre-change version was run
+through Prettier with the project config (`.prettierrc`, `printWidth: 100`) and compared against the
+post-change file — **byte-identical in every case**. The only intentional semantic change is the
+`let` → `const` on `repairNeeded`.
+
+> **Formatting gotcha:** when checking a file's Prettier output outside the repo (e.g. in `/tmp`),
+> pass `--config .prettierrc` explicitly — Prettier will not find the project config from outside the
+> tree, and the `printWidth: 100` default difference produces false "semantic change" reports.
+
+### Folder map
+
+```
+src/
+  routes/            TanStack Router file routes (generated tree: src/routeTree.gen.ts)
+  components/
+    ui/              shadcn/ui primitives
+    sohoj/           App screens (AdminPanel, RoutineView, CampusMap, JourneyCard,
+                     TeacherDirectory, AskCampusAi, CrAdmin, NoticeAdmin, LiveClasses,
+                     QrScannerDialog, QrMaker, Onboarding, ErrorState, ...)
+    sohoj/shop/      ProductCard, ShopImage
+    brand/           Logo.tsx
+  hooks/             use-auth, use-admin-role, use-cr-role, use-class-updates,
+                     use-notices, use-connectivity, use-mobile
+  lib/               Pure logic + repos
+  data/              rpi-cst-routines.ts (single source of truth), rpi-teachers.json,
+                     teacher-aliases.ts
+  test/              30 Vitest suites
+  integrations/
+    supabase/        GENERATED - never edit
+server/api/          Nitro server routes (notices proxy)
+supabase/migrations/ 39 SQL migrations - the real schema
+supabase/functions/  5 Edge Functions (Deno)
+scripts/             seed-supabase.ts, generate-icons.mjs, teacher scrape helpers
+public/              sw.js, manifest.webmanifest, icons/, brand/, sounds/
+```
+
+`drizzle/` is a Lovable scaffold only: `drizzle/schema.ts` is intentionally blank and `drizzle/migrations/` holds a single `profiles` migration. **The live schema is `supabase/migrations/`.**
+
+### Routes
+
+`/` (home + lazy AdminPanel dialog + Ask AI) · `/auth` · `/reset-password` · `/student` (journey + reminders) · `/teachers` · `/updates` · `/cr` · `/right-now` (live classes) · `/settings` · `/shop` · `/shop/$productId` · `/shop/new` · `/shop/my` · `/shop/wishlist` · `/shop/requests` · `/shop/inbox`
+
+There is **no `/admin` route** (the admin panel is a dialog inside `/`). `/shop/my` is the seller dashboard — restored, but with **no seller-profile setup step** (that model stays deleted since `b179ac1`).
+
+### Data flow: local cache vs Supabase
+
+`src/lib/cache.ts` implements stale-while-revalidate. `src/lib/resources.ts` declares six resources:
+
+| Resource            | localStorage key           | event                     | seed               |
+| ------------------- | -------------------------- | ------------------------- | ------------------ |
+| `buildingsResource` | `sohoj-rasta-buildings-v2` | `sohoj:buildings-changed` | code seeds         |
+| `roomsResource`     | `sohoj-rasta-locations-v3` | `sohoj:rooms-changed`     | code seeds         |
+| `routinesResource`  | `sohoj-rasta-routines-v4`  | `sohoj:routines-changed`  | `DEFAULT_ROUTINES` |
+| `teachersResource`  | `sohoj-rasta-teachers-v2`  | `sohoj:teachers-changed`  | `TEACHERS`         |
+| `shopFeedResource`  | `sohoj-rasta-shop-feed-v1` | `sohoj:shop-changed`      | `[]`               |
+| `adminsResource`    | `sohoj-rasta-admins-v1`    | `sohoj:admins-changed`    | `defaultAdmins()`  |
+
+- Code seeds are **authoritative** for routines and teachers; remote rows can only _add_ admin-created entries (`mergeWithCodeRoutines`, `mergeWithSeedTeachers`).
+- `refresh()` no-ops when offline and swallows errors — the last-known cache always survives.
+- `set()` writes memory + disk + notifies subscribers at once (optimistic admin edits).
+- `startSync()` fires all six refreshes on mount.
+- Still local-only: student profile (`sohoj-rasta-student-v1`), auth cache, notify prefs, onboarding flag, notices copy, admin session marker, legacy admin room/building stores.
+- `src/lib/storage.ts` (`safeGet`/`safeSet`/`safeRemove`) is the **only** app-level storage access, because in-app browsers can block `localStorage` entirely.
+
+Pure logic lives in `src/lib/*.ts` (no network, no UI); all DB calls live in `src/lib/repo/*.ts`. Repos own row↔model mapping because the generated `types.ts` only knows `profiles`.
+
+### Auth and roles
+
+- Single `AuthProvider` in `src/hooks/use-auth.tsx`; Supabase email/password + Google; display name in `public.profiles` (signup trigger).
+- On boot the session is validated with `supabase.auth.getUser()`. A cached session can outlive its JWT; without the check RLS sees an anon user while the UI looks signed in. `TOKEN_REFRESHED` is ignored. Offline falls back to the cached identity (`sohoj-rasta-auth-cache`).
+- Roles: **super admin** (`institute_admins.role = 'super_admin'`, seeded with `shovaslks@gmail.com`), **sub admin** (max 2 per institute, enforced by an advisory xact lock in `add_sub_admin`/`remove_sub_admin`), **CR** (`class_representatives`), **teacher** (`teacher_profiles`), **student** (default).
+- Client role checks (`use-admin-role.ts`) are **UX only**. RLS and the SECURITY DEFINER helpers (`is_super_admin()`, `is_institute_admin()`, `is_cr_of()`, `is_student_of()`) are the real enforcement.
+- **No server-side route guards.** `/cr`, `/student` and `/shop/new` are client-gated with `window.location.replace("/auth?next=...")`; `/updates` is not explicitly gated.
+
+### Environment variables (NAMES ONLY)
+
+Client (`.env`, must be `VITE_`-prefixed): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`, `VITE_VAPID_PUBLIC_KEY`, `VITE_AI_ENABLED`, `VITE_ROUTINE_OCR_URL`.
+
+The repo's current `.env` holds only: `SUPABASE_PROJECT_ID`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `VITE_SUPABASE_PROJECT_ID`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`.
+
+Server / Edge secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`; `campus-ai` → `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` (all three required, no default model), optional `AI_FALLBACK_BASE_URL`, `AI_FALLBACK_API_KEY`, `AI_FALLBACK_MODEL`, `AI_DAILY_LIMIT` (30), `AI_GLOBAL_DAILY_LIMIT`, `AI_MAX_INPUT_CHARS` (1000), `AI_MAX_TOKENS_CAMPUS` (700), `AI_MAX_TOKENS_GENERAL` (1000), `AI_ENABLED`; local-test only `AI_ALLOW_FIXED_NOW` + `AI_FIXED_NOW`, `AI_ALLOW_TEST_OVERRIDES` + `AI_FORCE_PROVIDER` + `AI_SIMULATE_FAIL_*`; `send-class-reminders` → `CRON_SECRET`, `CRON_DB_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, optional `VAPID_SUBJECT`; `parse-routine` → `LOVABLE_API_KEY`; Vault secret `campus_path_cron_key` must equal `CRON_SECRET`.
+
+### Deploy
+
+**Vercel:** connect the repo; build `npm run build`; set the client env vars above. `vite.config.ts` already sets `nitro: { preset: "vercel", scanDirs: ["server"] }`, so `server/api/notices.get.ts` is picked up automatically.
+
+**Supabase:** `supabase link --project-ref trdefthkfdnchbgshgvk` → `supabase db push --remote --include-all --yes` (migrations in filename order) → `supabase functions deploy` for all five → `supabase secrets set` the names above → enable **pg_cron** + **pg_net** → run the seed script once → add institute admins.
+
+**After any app-shell change:** bump the cache name in `public/sw.js` (`const CACHE = "campus-path-v16"` → next). Currently **v16**.
 
 <!-- AGENT-SKILLS:BEGIN -->
 
