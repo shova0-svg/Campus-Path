@@ -132,6 +132,18 @@ export function validateProduct(input: ProductInput): Record<string, string> {
   return errors;
 }
 
+/**
+ * Number of photos a listing will end up with.
+ *
+ * When editing an existing listing the already-stored photos are kept and the
+ * seller may add more, so the effective total is the stored count plus the
+ * newly picked ones. Counting only the new files would make every edit fail
+ * the "1-5 images" check whenever the seller did not re-upload a photo.
+ */
+export function effectiveImageCount(existingCount: number, newlyPickedCount: number): number {
+  return Math.max(0, existingCount) + Math.max(0, newlyPickedCount);
+}
+
 export function formatPrice(price: number): string {
   return `৳${price.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 }

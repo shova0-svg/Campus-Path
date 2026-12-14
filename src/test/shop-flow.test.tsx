@@ -46,10 +46,18 @@ describe("basic shop rules", () => {
     expect(home).toContain("20,");
   });
 
-  it("keeps no profile setup or seller dashboard files", () => {
+  it("keeps the seller-profile setup files removed", () => {
+    // The profile-based onboarding stays gone; My Shop is a plain dashboard.
     expect(fs.existsSync("src/hooks/use-shop-profile.ts")).toBe(false);
     expect(fs.existsSync("src/components/sohoj/shop/ShopAccessGate.tsx")).toBe(false);
-    expect(fs.existsSync("src/routes/shop.my.tsx")).toBe(false);
     expect(fs.existsSync("src/routes/shop.seller.$sellerId.tsx")).toBe(false);
+  });
+
+  it("has a My Shop route for the seller's own listings", () => {
+    expect(fs.existsSync("src/routes/shop.my.tsx")).toBe(true);
+    const mine = fs.readFileSync("src/routes/shop.my.tsx", "utf8");
+    expect(mine).toContain("listMyProducts");
+    expect(mine).toContain("deleteProduct");
+    expect(mine).toContain("setProductStatus");
   });
 });

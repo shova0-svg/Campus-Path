@@ -90,5 +90,7 @@ export function campusPath(startId: StartPointId, buildingId: string): MapNodeId
 }
 
 export function pathD(nodes: MapNodeId[]): string {
-  return nodes.map((n, i) => `${i === 0 ? "M" : "L"} ${MAP_NODES[n].x} ${MAP_NODES[n].y}`).join(" ");
+  return nodes
+    .map((n, i) => `${i === 0 ? "M" : "L"} ${MAP_NODES[n].x} ${MAP_NODES[n].y}`)
+    .join(" ");
 }

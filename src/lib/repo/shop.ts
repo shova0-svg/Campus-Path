@@ -178,6 +178,9 @@ export async function updateProduct(
   if (patch.semester !== undefined) row["semester"] = patch.semester;
   if (patch.pickupLocation !== undefined)
     row["pickup_location"] = patch.pickupLocation.trim().slice(0, 100) || null;
+  if (patch.contactPhone !== undefined) row["contact_phone"] = patch.contactPhone.trim() || null;
+  if (patch.contactWhatsapp !== undefined)
+    row["contact_whatsapp"] = patch.contactWhatsapp.trim() || null;
   const { data, error } = await db
     .from("shop_products")
     .update(row)
