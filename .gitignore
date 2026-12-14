@@ -35,3 +35,7 @@ dist-ssr
 supabase/.temp
 supabase/backup-*.sql
 *.key
+
+# Browser journey test artefacts
+.journey-shots/
+journey-shots/
