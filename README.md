@@ -6,7 +6,7 @@
 
 Campus Path is a smart, offline-first campus navigator for Bangladesh polytechnic students. Find rooms, see your class routine, get class-journey push notifications — works without GPS and keeps working without internet.
 
-**Live app**: https://sohozrasta.lovable.app
+**Live app**: https://campus-path-chi.vercel.app
 
 **Pilot target**: Rajshahi Govt. Polytechnic Institute (20–30 students)
 
