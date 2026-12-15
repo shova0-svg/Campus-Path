@@ -39,4 +39,5 @@ supabase/backup-*.sql
 # Browser journey test artefacts
 .journey-shots/
 journey-shots/
+.tmp-check/
 .env.local.dbpass
