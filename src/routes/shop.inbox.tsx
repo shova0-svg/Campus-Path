@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Bell } from "lucide-react";
+import { PageFrame } from "@/components/shell/PageFrame";
 import { Button } from "@/components/ui/button";
 import { listNotifications, markNotificationRead } from "@/lib/repo/shopRequests";
 
@@ -17,8 +18,8 @@ function NotificationInbox() {
   }, [load]);
 
   return (
-    <div className="bg-desk min-h-dvh px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6">
-      <main className="mx-auto w-full max-w-md space-y-4">
+    <PageFrame>
+      <main className="w-full space-y-4">
         <div className="flex items-center gap-2">
           <Link to="/shop" aria-label="Back to shop">
             <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
@@ -62,6 +63,6 @@ function NotificationInbox() {
           </ul>
         )}
       </main>
-    </div>
+    </PageFrame>
   );
 }

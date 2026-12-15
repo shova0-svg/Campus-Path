@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Bell, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageFrame } from "@/components/shell/PageFrame";
 import { JourneyCard } from "@/components/sohoj/JourneyCard";
 import { StudentSetup } from "@/components/sohoj/StudentSetup";
 import { AccountCenter } from "@/components/sohoj/AccountCenter";
@@ -114,8 +115,8 @@ function StudentPage() {
   }
 
   return (
-    <div className="bg-desk min-h-dvh px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5">
-      <main className="mx-auto w-full max-w-md space-y-5 md:max-w-2xl">
+    <PageFrame>
+      <main className="w-full space-y-5">
         {/* Account Center: identity, grouped settings links, sign out. */}
         <AccountCenter />
 
@@ -181,6 +182,6 @@ function StudentPage() {
           </details>
         ) : null}
       </main>
-    </div>
+    </PageFrame>
   );
 }

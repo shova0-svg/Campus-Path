@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageFrame } from "@/components/shell/PageFrame";
 import { useClassUpdates } from "@/hooks/use-class-updates";
 import { dateLabel, UPDATE_TYPES, type UpdateType } from "@/lib/class-updates";
 import { parseStudent, STUDENT_KEY, type StudentProfile } from "@/lib/student";
@@ -38,8 +39,8 @@ function UpdatesPage() {
   }, [updates]);
 
   return (
-    <div className="bg-desk min-h-dvh px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6">
-      <main className="mx-auto w-full max-w-md space-y-4">
+    <PageFrame>
+      <main className="w-full space-y-4">
         <div className="flex items-center justify-between">
           <Button variant="ghost" size="sm" asChild className="-ml-2 text-muted-foreground">
             <Link to="/">
@@ -115,6 +116,6 @@ function UpdatesPage() {
           </>
         )}
       </main>
-    </div>
+    </PageFrame>
   );
 }

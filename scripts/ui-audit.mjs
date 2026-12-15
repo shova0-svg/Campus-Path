@@ -158,13 +158,26 @@ async function inspect(page) {
         el.getAttribute("aria-label") ??
         el.getAttribute("title") ??
         el.querySelector("img")?.getAttribute("alt");
-      if (!hasText && !name) {
+      // A control can also be named by reference, e.g. `aria-labelledby`
+      // pointing at the visible label. That counts as a name.
+      const labelledBy = el.getAttribute("aria-labelledby");
+      const labelledText = labelledBy
+        ? (document.getElementById(labelledBy)?.textContent ?? "").trim()
+        : "";
+      if (!hasText && !name && !labelledText) {
         unnamedIcons.push(el.className?.toString().slice(0, 70));
       }
     }
 
     const main = document.querySelector("main");
     const mainRect = main?.getBoundingClientRect();
+    // The real content column is the centred container inside the shell, not
+    // the <main> wrapper (which also spans the area beside the sidebar).
+    const container =
+      document.querySelector(".shell-container") ??
+      document.querySelector("[data-shell-content]") ??
+      main;
+    const containerRect = container?.getBoundingClientRect();
 
     return {
       scrollWidth: doc.scrollWidth,
@@ -176,6 +189,8 @@ async function inspect(page) {
       unnamedIcons: unnamedIcons.slice(0, 8),
       unnamedIconCount: unnamedIcons.length,
       mainWidth: mainRect ? Math.round(mainRect.width) : null,
+      contentWidth: containerRect ? Math.round(containerRect.width) : null,
+      contentLeft: containerRect ? Math.round(containerRect.left) : null,
       viewportWidth: window.innerWidth,
       h1: document.querySelector("h1")?.textContent?.trim().slice(0, 60) ?? null,
       hasFooter: !!document.querySelector("footer"),

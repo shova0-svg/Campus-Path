@@ -207,51 +207,53 @@ function MyShop() {
   }
 
   return (
-    <div className="bg-desk min-h-dvh pb-[calc(7rem+env(safe-area-inset-bottom))]">
-      <div className="sticky top-0 z-30 border-b border-border bg-background/95 px-4 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
-        <div className="mx-auto flex max-w-md items-center gap-2">
-          <Link to="/shop" aria-label="Back to shop">
-            <Button variant="ghost" size="icon" className="-ml-2">
-              <ArrowLeft />
+    <div className="bg-desk min-h-dvh pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+      <div className="sticky top-0 z-30 border-b border-border bg-background/95 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
+        <div className="shell-container">
+          <div className="flex items-center gap-2">
+            <Link to="/shop" aria-label="Back to shop">
+              <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back to shop">
+                <ArrowLeft />
+              </Button>
+            </Link>
+            <h1 className="min-w-0 flex-1 truncate text-sm font-bold">My Shop / আমার দোকান</h1>
+            <Button variant="outline" size="icon" aria-label="Reload" onClick={() => void load()}>
+              <RefreshCw className={loading ? "animate-spin" : ""} />
             </Button>
-          </Link>
-          <h1 className="min-w-0 flex-1 truncate text-sm font-bold">My Shop / আমার দোকান</h1>
-          <Button variant="outline" size="icon" aria-label="Reload" onClick={() => void load()}>
-            <RefreshCw className={loading ? "animate-spin" : ""} />
-          </Button>
-        </div>
-        <div className="mx-auto mt-2 flex max-w-md gap-1 rounded-xl bg-muted p-1">
-          <button
-            type="button"
-            onClick={() => setTab("listings")}
-            className={`flex-1 rounded-lg py-1.5 text-center text-[10px] font-semibold ${
-              tab === "listings"
-                ? "bg-card text-primary"
-                : "text-muted-foreground hover:text-primary"
-            }`}
-          >
-            Listings / লিস্টিং ({counts.all})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("requests")}
-            className={`flex-1 rounded-lg py-1.5 text-center text-[10px] font-semibold ${
-              tab === "requests"
-                ? "bg-card text-primary"
-                : "text-muted-foreground hover:text-primary"
-            }`}
-          >
-            Requests / অনুরোধ
-            {pendingRequests > 0 && (
-              <span className="ml-1 rounded-full bg-emerald px-1.5 text-[9px] text-emerald-foreground">
-                {pendingRequests}
-              </span>
-            )}
-          </button>
+          </div>
+          <div className="mt-2 flex gap-1 rounded-xl bg-muted p-1">
+            <button
+              type="button"
+              onClick={() => setTab("listings")}
+              className={`flex-1 rounded-lg py-1.5 text-center text-[10px] font-semibold ${
+                tab === "listings"
+                  ? "bg-card text-primary"
+                  : "text-muted-foreground hover:text-primary"
+              }`}
+            >
+              Listings / লিস্টিং ({counts.all})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("requests")}
+              className={`flex-1 rounded-lg py-1.5 text-center text-[10px] font-semibold ${
+                tab === "requests"
+                  ? "bg-card text-primary"
+                  : "text-muted-foreground hover:text-primary"
+              }`}
+            >
+              Requests / অনুরোধ
+              {pendingRequests > 0 && (
+                <span className="ml-1 rounded-full bg-emerald px-1.5 text-[9px] text-emerald-foreground">
+                  {pendingRequests}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
-      <main className="mx-auto w-full max-w-md space-y-4 px-4 pt-4">
+      <main className="shell-container space-y-4 pt-4">
         {loadError && (
           <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-center">
             <p className="text-[11px] text-destructive">{loadError}</p>

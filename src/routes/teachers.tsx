@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PageFrame } from "@/components/shell/PageFrame";
 import { TeacherDirectory } from "@/components/sohoj/TeacherDirectory";
 import { INSTITUTES } from "@/lib/campus-data";
 
@@ -17,10 +18,10 @@ export const Route = createFileRoute("/teachers")({
 
 function TeachersPage() {
   return (
-    <div className="bg-desk min-h-dvh px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 md:px-6 lg:flex lg:justify-center">
-      <main className="w-full max-w-md md:max-w-3xl lg:max-w-5xl">
+    <PageFrame>
+      <main className="w-full">
         <TeacherDirectory instituteName={INSTITUTES[0].name} />
       </main>
-    </div>
+    </PageFrame>
   );
 }
