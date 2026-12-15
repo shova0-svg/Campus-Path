@@ -1,5 +1,11 @@
 import { createResource, type Resource } from "@/lib/cache";
-import { classKeyOf, type ClassKey, type ClassUpdate, type UpdateType } from "@/lib/class-updates";
+import {
+  classKeyOf,
+  isActive,
+  type ClassKey,
+  type ClassUpdate,
+  type UpdateType,
+} from "@/lib/class-updates";
 import { db } from "./client";
 
 type Row = {
@@ -64,7 +70,41 @@ export async function listForClass(key: ClassKey): Promise<ClassUpdate[]> {
   return (data ?? []).map((r) => fromRow(r as Row));
 }
 
+/**
+ * Every update of a class, expired ones included.
+ *
+ * Only the CR of that class (and admins) can read expired rows — the RLS read
+ * policy allows it. Used by the CR page for the "Past updates" section.
+ */
+export async function listAllForClass(key: ClassKey): Promise<ClassUpdate[]> {
+  const { data, error } = await db
+    .from("class_updates")
+    .select("*")
+    .eq("institute_id", key.instituteId)
+    .eq("department", key.department)
+    .eq("semester", key.semester)
+    .eq("shift", key.shift)
+    .is("deleted_at", null)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return (data ?? []).map((r) => fromRow(r as Row));
+}
+
 const resources = new Map<string, Resource<ClassUpdate[]>>();
+
+/**
+ * Expired updates are dropped before they reach the cache, so a stale
+ * snapshot can never put one back on screen — online or offline.
+ *
+ * The CR of the class needs the expired rows for the "Past updates" section,
+ * so the CR page reads them through `listForClass` directly instead of this
+ * resource.
+ */
+function pruneExpired(updates: ClassUpdate[]): ClassUpdate[] {
+  const now = new Date();
+  return updates.filter((u) => isActive(u, now));
+}
 
 /** Offline-first resource; missing table never crashes the app. */
 export function classUpdatesResource(key: ClassKey): Resource<ClassUpdate[]> {
@@ -81,6 +121,7 @@ export function classUpdatesResource(key: ClassKey): Resource<ClassUpdate[]> {
           return null; // keep last-known cache; tables may not exist yet
         }
       },
+      prune: pruneExpired,
     });
     resources.set(cacheKey, resource);
   }

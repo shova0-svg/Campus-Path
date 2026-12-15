@@ -40,6 +40,13 @@ export interface SWROptions<T> {
   seed: () => T;
   /** Supabase fetcher; return null/empty to keep the current value. */
   fetcher: () => Promise<T | null>;
+  /**
+   * Optional prune step applied on read AND on write.
+   *
+   * Used to drop rows that must never be served from cache — e.g. an expired
+   * class update, which must not reappear on an offline device.
+   */
+  prune?: (value: T) => T;
 }
 
 export interface Resource<T> {
@@ -53,12 +60,14 @@ export interface Resource<T> {
 }
 
 export function createResource<T>(options: SWROptions<T>): Resource<T> {
-  const { key, event, seed, fetcher } = options;
+  const { key, event, seed, fetcher, prune } = options;
+
+  const applyPrune = (value: T): T => (prune ? prune(value) : value);
 
   function get(): T {
-    if (memory.has(key)) return memory.get(key) as T;
+    if (memory.has(key)) return applyPrune(memory.get(key) as T);
     const cached = readDisk<T>(key);
-    const value = cached ?? seed();
+    const value = applyPrune(cached ?? seed());
     memory.set(key, value);
     return value;
   }
@@ -71,9 +80,10 @@ export function createResource<T>(options: SWROptions<T>): Resource<T> {
   }
 
   function set(value: T): void {
-    memory.set(key, value);
-    writeDisk(key, value);
-    notify(value);
+    const next = applyPrune(value);
+    memory.set(key, next);
+    writeDisk(key, next);
+    notify(next);
   }
 
   function subscribe(listener: Listener<T>): () => void {
@@ -91,9 +101,10 @@ export function createResource<T>(options: SWROptions<T>): Resource<T> {
     try {
       const next = await fetcher();
       if (next != null) {
-        memory.set(key, next);
-        writeDisk(key, next);
-        notify(next);
+        const pruned = applyPrune(next);
+        memory.set(key, pruned);
+        writeDisk(key, pruned);
+        notify(pruned);
       }
     } catch {
       /* keep last-known cache */

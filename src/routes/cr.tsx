@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, Pencil, Plus, Send, Trash2, Zap } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Pencil, Plus, Send, Trash2, Zap } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +31,7 @@ import {
   postErrorMessage,
   saveThenNotify,
   sortUpdates,
+  visibleUntilLabel,
   withNetworkRetry,
   UPDATE_TYPES,
   validateUpdate,
@@ -41,6 +42,7 @@ import {
 import {
   classUpdatesResource,
   createUpdate,
+  listAllForClass,
   softDeleteUpdate,
   updateUpdate,
 } from "@/lib/repo/classUpdates";
@@ -98,6 +100,28 @@ function CrPage() {
     void resource.refresh();
     return resource.subscribe(setMine);
   }, [resource]);
+
+  // Expired updates are invisible to students, but the CR keeps them in a
+  // separate "Past updates" section so they can still edit or delete them.
+  const [past, setPast] = useState<ClassUpdate[]>([]);
+  const [pastOpen, setPastOpen] = useState(false);
+  useEffect(() => {
+    if (!classKey || !pastOpen) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const all = await listAllForClass(classKey);
+        if (cancelled) return;
+        setPast(all.filter((u) => !isActive(u)));
+      } catch {
+        if (!cancelled) setPast([]);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [classKey, pastOpen]);
 
   const routine = ROUTINES.find(
     (r) => r.semester === assignment?.semester && r.shift === assignment?.shift,
@@ -325,6 +349,9 @@ function CrPage() {
               className="h-10 rounded-xl"
             />
           </div>
+          {eventDate && (
+            <p className="text-[11px] text-muted-foreground">{visibleUntilLabel(eventDate)}</p>
+          )}
           <div>
             <div className="flex justify-between text-[10px] text-muted-foreground">
               <label htmlFor="cr-title">Title / শিরোনাম</label>
@@ -423,6 +450,81 @@ function CrPage() {
                 </div>
               </div>
             ))
+          )}
+        </section>
+
+        <section className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setPastOpen((v) => !v)}
+            className="flex w-full items-center justify-between gap-2 rounded-2xl border border-border bg-card px-3.5 py-2.5 text-left"
+          >
+            <span className="text-sm font-semibold">
+              পুরনো আপডেট / Past updates
+              {pastOpen && past.length > 0 && (
+                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                  ({past.length})
+                </span>
+              )}
+            </span>
+            <ChevronDown
+              className={`size-4 shrink-0 text-muted-foreground transition-transform ${pastOpen ? "rotate-180" : ""}`}
+            />
+          </button>
+          {pastOpen && (
+            <>
+              {past.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-border p-5 text-center text-xs text-muted-foreground">
+                  কোনো পুরনো আপডেট নেই / No past updates.
+                </p>
+              ) : (
+                past.map((u) => (
+                  <div
+                    key={u.id}
+                    className="rounded-2xl border border-border bg-card/60 p-3 opacity-80"
+                  >
+                    <div className="flex items-start gap-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${u.urgent ? "bg-destructive/15 text-destructive" : "bg-primary-soft text-primary"}`}
+                      >
+                        {UPDATE_TYPES.find((t) => t.id === u.type)?.label ?? u.type}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {dateLabel(u.eventDate)}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">expired</span>
+                    </div>
+                    <p className="mt-1 whitespace-pre-wrap text-sm font-semibold">{u.title}</p>
+                    {u.body && (
+                      <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">
+                        {u.body}
+                      </p>
+                    )}
+                    <div className="mt-2 flex gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setEditing(u);
+                          setType(u.type);
+                          setSubjectCode(u.subjectCode ?? "");
+                          setEventDate(u.eventDate ?? "");
+                          setEventTime(u.eventTime ?? "");
+                          setTitle(u.title);
+                          setBody(u.body ?? "");
+                          setUrgent(u.urgent);
+                        }}
+                      >
+                        <Pencil className="size-3.5" /> Edit
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setPendingDelete(u)}>
+                        <Trash2 className="size-3.5 text-destructive" /> Delete
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </>
           )}
         </section>
       </main>
