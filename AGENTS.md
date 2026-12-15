@@ -189,8 +189,8 @@ use the editor.
   `supabase/migrations/20261128000002_shop_active_status_audit_fixes.sql`.
 - **Both migrations are applied** to the linked project `trdefthkfdnchbgshgvk` (production).
   Local = remote = **39** migrations. The old Lovable backend (`fyubfnydikyrlsifuwmr`) is **not**
-  the live one; `.env` now points at `trdefthkfdnchbgshgvk` and the previous values are kept in
-  `.env.bak.lovable-project`.
+  the live one; a local `.env` now points at `trdefthkfdnchbgshgvk` and the previous values are kept in
+  `.env.bak.lovable-project`. `.env` is **not tracked** — copy `.env.example` to `.env` and fill it in.
 - **Live verification (10/10 PASS)** against the real PostgREST API with two signed-in accounts:
   listing create, request create on an `'active'` product, view counter 0 → 1, report insert,
   seller-cannot-report-own (403), seller accept (200), product → `reserved`, seller complete (200),
@@ -524,9 +524,9 @@ Pure logic lives in `src/lib/*.ts` (no network, no UI); all DB calls live in `sr
 
 ### Environment variables (NAMES ONLY)
 
-Client (`.env`, must be `VITE_`-prefixed): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`, `VITE_VAPID_PUBLIC_KEY`, `VITE_AI_ENABLED`, `VITE_ROUTINE_OCR_URL`.
+Client (local `.env`, must be `VITE_`-prefixed): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`, `VITE_VAPID_PUBLIC_KEY`, `VITE_AI_ENABLED`, `VITE_ROUTINE_OCR_URL`.
 
-The repo's current `.env` holds only: `SUPABASE_PROJECT_ID`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `VITE_SUPABASE_PROJECT_ID`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`.
+`.env` is **local-only and untracked** (`.env*` is gitignored, `.env.example` is committed). Copy the example and fill it in: `cp .env.example .env`. The example holds only: `SUPABASE_PROJECT_ID`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `VITE_SUPABASE_PROJECT_ID`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`.
 
 Server / Edge secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`; `campus-ai` → `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` (all three required, no default model), optional `AI_FALLBACK_BASE_URL`, `AI_FALLBACK_API_KEY`, `AI_FALLBACK_MODEL`, `AI_DAILY_LIMIT` (30), `AI_GLOBAL_DAILY_LIMIT`, `AI_MAX_INPUT_CHARS` (1000), `AI_MAX_TOKENS_CAMPUS` (700), `AI_MAX_TOKENS_GENERAL` (1000), `AI_ENABLED`; local-test only `AI_ALLOW_FIXED_NOW` + `AI_FIXED_NOW`, `AI_ALLOW_TEST_OVERRIDES` + `AI_FORCE_PROVIDER` + `AI_SIMULATE_FAIL_*`; `send-class-reminders` → `CRON_SECRET`, `CRON_DB_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, optional `VAPID_SUBJECT`; `parse-routine` → `LOVABLE_API_KEY`; Vault secret `campus_path_cron_key` must equal `CRON_SECRET`.
 

@@ -65,6 +65,12 @@ SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npx tsx scripts/seed-supabase.ts
 
 ## Environment variables
 
+`.env` is local-only and not tracked by git. Copy the template and fill in your project's values:
+
+```bash
+cp .env.example .env
+```
+
 | Name                                                              | Where                          | Purpose                                                                |
 | ----------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------- |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`              | client (.env)                  | Supabase client.                                                       |
