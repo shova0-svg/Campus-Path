@@ -9,7 +9,8 @@
 //
 // The two test accounts are seeded automatically with
 //   scripts/journey-seed.sql (idempotent, no service-role key needed).
-// Set SKIP_SEED=1 to reuse accounts that already exist.
+// The test accounts use the `zz-test-` prefix and live on the `example.test`
+// domain, so they can never be confused with a real user's row.
 //
 // `playwright-core` is a dev dependency. It drives the system Chrome
 // (channel: "chrome") by default, so no browser download is needed locally.
@@ -33,8 +34,8 @@ try {
 }
 
 const BASE = process.env.BASE_URL ?? "http://localhost:5177";
-const SELLER = { email: "journey_seller@rptest.com", password: "Journey!23456789" };
-const BUYER = { email: "journey_buyer@rptest.com", password: "Journey!23456789" };
+const SELLER = { email: "zz-test-journey-seller@example.test", password: "Journey!23456789" };
+const BUYER = { email: "zz-test-journey-buyer@example.test", password: "Journey!23456789" };
 const SHOTS = process.env.SHOT_DIR ?? "/tmp/journey-shots";
 const PHOTO = process.env.JOURNEY_PHOTO ?? "/tmp/journey-photo.png";
 const PROJECT_ID = process.env.SUPABASE_PROJECT_ID ?? "trdefthkfdnchbgshgvk";
@@ -79,10 +80,6 @@ async function launchBrowser() {
  * (which needs no service-role key).
  */
 function seedAccounts() {
-  if (process.env.SKIP_SEED === "1") {
-    console.log("SKIP_SEED=1 — reusing the existing journey accounts");
-    return;
-  }
   const seed = resolve(ROOT, "scripts/journey-seed.sql");
   console.log("Seeding journey accounts…");
   execFileSync("supabase", ["db", "query", "--remote", "--yes", "--file", seed], {
@@ -498,12 +495,13 @@ async function main() {
  * Run after a failed journey too, so a broken run cannot leave test data in
  * the project. The deletes are scoped to the two journey account ids, so real
  * users' rows are never touched.
+ *
+ * There is deliberately no way to skip this: leaving test rows behind on the
+ * live project is what produced the `clitest-*` / `clibuyer-*` accounts that
+ * had to be deleted by hand. If the cleanup fails the script exits non-zero so
+ * the failure is noticed.
  */
 function cleanup() {
-  if (process.env.SKIP_CLEANUP === "1") {
-    console.log("SKIP_CLEANUP=1 — leaving the journey data in place");
-    return;
-  }
   const sql = resolve(ROOT, "scripts/journey-cleanup.sql");
   console.log("\nCleaning up journey data…");
   execFileSync("supabase", ["db", "query", "--remote", "--yes", "--file", sql], {
@@ -512,6 +510,23 @@ function cleanup() {
     stdio: "pipe",
   });
   console.log("Journey data removed.");
+}
+
+/** Prove the project was left as it was found. */
+function verifyCleanup() {
+  const sql = resolve(ROOT, "scripts/journey-cleanup.sql");
+  const out = execFileSync(
+    "supabase",
+    ["db", "query", "--remote", "--read-only", "--file", sql],
+    { cwd: ROOT, env: { ...process.env, SUPABASE_PROJECT_ID: PROJECT_ID }, stdio: "pipe" },
+  ).toString();
+  const products = /products_left\s*│\s*(\d+)/.exec(out)?.[1];
+  const accounts = /accounts_left\s*│\s*(\d+)/.exec(out)?.[1];
+  console.log(`cleanup check: products_left=${products} accounts_left=${accounts}`);
+  if (products !== "0" || accounts !== "0") {
+    console.error("cleanup did not remove every test row — the project is not clean");
+    process.exitCode = 1;
+  }
 }
 
 main()
@@ -523,6 +538,7 @@ main()
     // Always clean up, even when the journey failed part-way through.
     try {
       cleanup();
+      verifyCleanup();
     } catch (e) {
       console.error("cleanup failed:", e.message);
       process.exitCode = 1;

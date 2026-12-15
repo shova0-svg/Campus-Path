@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ImagePlus, Loader2, Star, X } from "lucide-react";
+import { ArrowLeft, AlertTriangle, ImagePlus, Loader2, Star, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,9 +18,11 @@ import { safeGet } from "@/lib/storage";
 import {
   effectiveImageCount,
   isValidBdPhone,
+  looksLikeTestTitle,
   MAX_IMAGES,
   SHOP_CATEGORIES,
   SHOP_CONDITIONS,
+  TEST_TITLE_WARNING,
   validateProduct,
   type ShopCategory,
   type ShopCondition,
@@ -65,6 +67,10 @@ function NewProduct() {
   const [error, setError] = useState("");
   const [existingImages, setExistingImages] = useState<string[]>([]);
   const [loadingProduct, setLoadingProduct] = useState(false);
+
+  // A gentle nudge, never a block: the seller may legitimately list an item
+  // whose name contains "test" or "demo".
+  const titleLooksLikeTest = looksLikeTestTitle(title);
 
   useEffect(() => {
     if (!authLoading && !user) window.location.replace("/auth?next=/shop/new");
@@ -274,7 +280,18 @@ function NewProduct() {
               maxLength={100}
               className="mt-1 h-11 rounded-xl"
               placeholder="e.g. Physics book, class 11"
+              aria-describedby={titleLooksLikeTest ? "shop-title-warning" : undefined}
             />
+            {titleLooksLikeTest && (
+              <p
+                id="shop-title-warning"
+                role="status"
+                className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-snug text-amber-600 dark:text-amber-400"
+              >
+                <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                <span>{TEST_TITLE_WARNING}</span>
+              </p>
+            )}
           </div>
 
           <div>

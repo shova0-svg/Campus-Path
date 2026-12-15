@@ -264,6 +264,70 @@ export async function deleteReport(id: string): Promise<void> {
   if (error) throw error;
 }
 
+/**
+ * Every listing, including hidden ones, for the admin screen.
+ *
+ * `listProducts()` is the storefront query: it filters to one institute and
+ * drops `hidden`. The admin needs the opposite — every status, optionally
+ * narrowed by institute, seller or free-text — so it gets its own query.
+ */
+export async function listAllProductsForAdmin(
+  filters: {
+    instituteId?: string;
+    sellerId?: string;
+    status?: ShopStatus | "all";
+    query?: string;
+    limit?: number;
+  } = {},
+): Promise<ShopProduct[]> {
+  const empty: ShopProduct[] = [];
+  try {
+    let q = db.from("shop_products").select("*");
+    if (filters.instituteId) q = q.eq("institute_id", filters.instituteId);
+    if (filters.sellerId) q = q.eq("seller_id", filters.sellerId);
+    if (filters.status && filters.status !== "all") q = q.eq("status", filters.status);
+    if (filters.query?.trim()) {
+      const text = filters.query.trim();
+      q = q.or(`title.ilike.%${text}%,description.ilike.%${text}%`);
+    }
+    const { data, error } = await q
+      .order("created_at", { ascending: false })
+      .limit(Math.min(Math.max(filters.limit ?? 200, 1), 500));
+    if (error) throw error;
+    return (data ?? []).map((r) => fromRow(r as Row));
+  } catch {
+    return empty;
+  }
+}
+
+/** Distinct sellers that own at least one listing, for the admin seller filter. */
+export async function listProductSellers(): Promise<{ id: string; name: string; count: number }[]> {
+  try {
+    const { data, error } = await db.from("shop_products").select("seller_id, title");
+    if (error) throw error;
+    const byId = new Map<string, { id: string; name: string; count: number }>();
+    for (const row of (data ?? []) as { seller_id: string; title: string }[]) {
+      const existing = byId.get(row.seller_id);
+      if (existing) existing.count += 1;
+      else byId.set(row.seller_id, { id: row.seller_id, name: row.seller_id, count: 1 });
+    }
+    // Resolve display names where possible; the id stays as the fallback.
+    const ids = [...byId.keys()];
+    const names = new Map<string, string>();
+    if (ids.length > 0) {
+      const { data: profiles } = await db.from("profiles").select("id, display_name").in("id", ids);
+      for (const p of (profiles ?? []) as { id: string; display_name: string }[]) {
+        names.set(p.id, p.display_name);
+      }
+    }
+    return [...byId.values()]
+      .map((s) => ({ ...s, name: names.get(s.id) || s.id.slice(0, 8) }))
+      .sort((a, b) => b.count - a.count);
+  } catch {
+    return [];
+  }
+}
+
 export async function listBans(instituteId?: string): Promise<ShopBan[]> {
   try {
     let query = db.from("shop_bans").select("*").order("created_at", { ascending: false });

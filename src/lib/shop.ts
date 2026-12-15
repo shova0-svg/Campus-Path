@@ -110,11 +110,96 @@ export function normalizePhone(value: string): string {
   return value.trim();
 }
 
+/** Shortest title the shop accepts. Mirrors the DB CHECK constraint. */
+export const MIN_TITLE_LENGTH = 3;
+
+/**
+ * Titles that look like a leftover test entry rather than a real listing.
+ *
+ * This is a *warning*, never a block: a seller may legitimately want to sell
+ * a book called "Test" or a device called "Demo". The goal is to catch
+ * "asdf", "qwerty", "xxx" and similar junk before it reaches the storefront.
+ */
+const TEST_TITLE_WORDS = [
+  "test",
+  "testing",
+  "demo",
+  "dummy",
+  "sample",
+  "example",
+  "lorem",
+  "ipsum",
+  "asdf",
+  "qwerty",
+  "abc",
+  "xxx",
+  "yyy",
+  "zzz",
+  "temp",
+  "tmp",
+  "foo",
+  "bar",
+  "baz",
+  "tbd",
+  "todo",
+];
+
+/**
+ * True when a title looks like a test/placeholder entry.
+ *
+ * Matches a title that is exactly a test word, or a test word plus a short
+ * suffix ("test 1", "demo item", "asdfgh"). A title that merely *contains* a
+ * test word ("Calculus Test Book") is not flagged.
+ */
+export function looksLikeTestTitle(title: string): boolean {
+  const normalized = title.trim().toLowerCase();
+  if (!normalized) return false;
+
+  const words = normalized.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+  const first = words[0] as string;
+
+  // A single word that is a known test word.
+  if (words.length === 1 && TEST_TITLE_WORDS.includes(first)) return true;
+
+  // A test word followed by at most one short numeric or code-like token:
+  // "test 1", "demo 2", "temp 3". A test word followed by real words
+  // ("demo course notes") is a normal title and is not flagged.
+  if (TEST_TITLE_WORDS.includes(first) && words.length <= 2) {
+    const rest = words[1] as string;
+    return /^\d{1,3}$/.test(rest) || /^[a-z0-9]{1,4}$/.test(rest);
+  }
+
+  // Keyboard mashing: "asdfgh", "qwerty", "zxcvbn". Mashing barely repeats a
+  // character, so nearly every character is distinct. Real words repeat
+  // letters, so they are far below this ratio. Only short strings are
+  // considered, because a long word can be all-distinct by chance.
+  if (/^[a-z]{4,8}$/.test(normalized)) {
+    const unique = new Set(normalized).size;
+    if (unique >= normalized.length - 1) return true;
+  }
+
+  // A single repeated character: "aaaa", "xxxx".
+  if (/^(.)\1{2,}$/.test(normalized)) return true;
+
+  return false;
+}
+
+/** Bilingual warning shown when a listing title looks like a test entry. */
+export const TEST_TITLE_WARNING =
+  "এই শিরোনামটি পরীক্ষামূলক মনে হচ্ছে — নিশ্চিত করুন এটি সত্যিকারের পণ্য / This title looks like a test entry — make sure it is a real item";
+
+/** Short, human reason why a title was flagged. Empty when the title is fine. */
+export function testTitleReason(title: string): string {
+  if (!looksLikeTestTitle(title)) return "";
+  return TEST_TITLE_WARNING;
+}
+
 /** Client mirror of the database CHECK constraints. */
 export function validateProduct(input: ProductInput): Record<string, string> {
   const errors: Record<string, string> = {};
   const title = input.title.trim();
-  if (title.length < 1 || title.length > 100)
+  if (title.length < MIN_TITLE_LENGTH || title.length > 100)
     errors["title"] = "শিরোনাম ৩–১০০ অক্ষর / Title 3–100 characters";
   if (input.description.trim().length > 2000)
     errors["description"] = "বার্তা সর্বোচ্চ ২০০০ অক্ষর / Max 2000 characters";

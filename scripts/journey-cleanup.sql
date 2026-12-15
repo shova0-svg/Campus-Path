@@ -49,6 +49,12 @@ delete from public.profiles
    'aaaaaaaa-0000-4000-8000-000000000002'
  );
 
+delete from public.student_profiles
+ where user_id in (
+   'aaaaaaaa-0000-4000-8000-000000000001',
+   'aaaaaaaa-0000-4000-8000-000000000002'
+ );
+
 delete from auth.identities
  where user_id in (
    'aaaaaaaa-0000-4000-8000-000000000001',
@@ -60,6 +66,9 @@ delete from auth.users
    'aaaaaaaa-0000-4000-8000-000000000001',
    'aaaaaaaa-0000-4000-8000-000000000002'
  );
+
+-- The test institute goes last, once nothing points at it any more.
+delete from public.institutes where id = 'zz-test-journey';
 
 select 'journey data removed' as status,
        (select count(*) from public.shop_products

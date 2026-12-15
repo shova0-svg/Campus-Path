@@ -15,7 +15,7 @@ delete from public.class_updates
     );
 
 delete from public.class_representatives
- where email = 'exp_cr@rptest.com';
+ where email = 'zz-test-expiry-cr@example.test';
 
 delete from public.student_profiles
  where user_id in (
@@ -51,6 +51,9 @@ delete from auth.users
    'bbbbbbbb-0000-4000-8000-000000000003'
  );
 
+-- The test institute goes last, once nothing points at it any more.
+delete from public.institutes where id = 'zz-test-expiry';
+
 select 'expiry test data removed' as status,
        (select count(*) from public.class_updates
          where created_by in ('bbbbbbbb-0000-4000-8000-000000000001',
@@ -59,4 +62,6 @@ select 'expiry test data removed' as status,
        (select count(*) from auth.users
          where id in ('bbbbbbbb-0000-4000-8000-000000000001',
                       'bbbbbbbb-0000-4000-8000-000000000002',
-                      'bbbbbbbb-0000-4000-8000-000000000003'))::text as accounts_left;
+                      'bbbbbbbb-0000-4000-8000-000000000003'))::text as accounts_left,
+       (select count(*) from public.institutes
+         where id = 'zz-test-expiry')::text as institutes_left;
