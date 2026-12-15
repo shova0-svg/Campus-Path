@@ -25,7 +25,12 @@ if (!URL_BASE || !KEY) {
   process.exit(2);
 }
 
-const PASSWORD = "Expiry!23456789";
+const PASSWORD = process.env.EXPIRY_PROOF_PASSWORD ?? "";
+
+if (!PASSWORD) {
+  console.error("EXPIRY_PROOF_PASSWORD is not set.");
+  process.exit(2);
+}
 const CLASS_DEPARTMENT = "Expiry Test Department";
 const OTHER_DEPARTMENT = "Other Test Department";
 
