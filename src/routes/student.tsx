@@ -1,19 +1,13 @@
 import { safeGet, safeSet, safeRemove } from "@/lib/storage";
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  Bell,
-  ClipboardCheck,
-  Flag,
-  LogOut,
-  MessageSquare,
-  Settings,
-} from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Bell, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JourneyCard } from "@/components/sohoj/JourneyCard";
 import { StudentSetup } from "@/components/sohoj/StudentSetup";
+import { AccountCenter } from "@/components/sohoj/AccountCenter";
 import { buildingsResource } from "@/lib/resources";
+import type { StoredBuilding } from "@/lib/repo/buildings";
 import { loadStudentProfile, saveStudentProfile } from "@/lib/repo/student";
 import { nextClassJourney, parseStudent, STUDENT_KEY, type StudentProfile } from "@/lib/student";
 import {
@@ -25,17 +19,16 @@ import {
 } from "@/lib/notify";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
+import { usePreferences } from "@/hooks/use-preferences";
 import { openFeedback } from "@/lib/feedback";
 import { logEvent } from "@/lib/analytics";
 import { InstallHint } from "@/components/sohoj/Onboarding";
-import { useCrRole } from "@/hooks/use-cr-role";
-import { Logo } from "@/components/brand/Logo";
 
 export const Route = createFileRoute("/student")({
   head: () => ({
     meta: [
-      { title: "Student — Campus Path" },
-      { name: "description", content: "Your class journey, based on your routine and campus map." },
+      { title: "Account — Campus Path" },
+      { name: "description", content: "Your Campus Path account, class and preferences." },
     ],
   }),
   component: StudentPage,
@@ -44,8 +37,9 @@ export const Route = createFileRoute("/student")({
 function StudentPage() {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
+  const { t } = usePreferences();
   const [profile, setProfile] = useState<StudentProfile | null>(null);
-  const [allBuildings, setAllBuildings] = useState<ReturnType<typeof buildingsResource.get>>([]);
+  const [allBuildings, setAllBuildings] = useState<StoredBuilding[]>([]);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -72,7 +66,7 @@ function StudentPage() {
   }, []);
 
   const buildings = useMemo(() => {
-    const grouped: Record<string, (typeof allBuildings)[number][]> = {};
+    const grouped: Record<string, StoredBuilding[]> = {};
     for (const b of allBuildings) (grouped[b.instituteId] ??= []).push(b);
     return grouped;
   }, [allBuildings]);
@@ -90,7 +84,6 @@ function StudentPage() {
     return scheduleJourneyReminders(journey);
   }, [journey]);
 
-  const { isCr: isCrUser } = useCrRole();
   const [remindersOn, setRemindersOn] = useState(false);
   useEffect(() => setRemindersOn(notificationsEnabled()), []);
   const iosHint = needsHomeScreenHint();
@@ -100,12 +93,12 @@ function StudentPage() {
       await disableNotifications();
       setRemindersOn(false);
       if (user?.id) void saveStudentProfile(user.id, profile!, false).catch(() => {});
-      toast("Class reminders off");
+      toast(t("off"));
       return;
     }
     const ok = await enableNotifications();
     setRemindersOn(ok);
-    toast(ok ? "Class reminders on" : "Notification permission denied", {
+    toast(ok ? t("on") : "Notification permission denied", {
       description: ok
         ? "Class close thakleo push jay — app band thakleo chalbe"
         : "Browser setting-e allow koro / iOS-e PWA home screen-e add koro",
@@ -120,69 +113,18 @@ function StudentPage() {
     if (user?.id) void saveStudentProfile(user.id, next, notificationsEnabled()).catch(() => {});
   }
 
-  function logout() {
-    setProfile(null);
-    safeRemove(STUDENT_KEY);
-  }
-
   return (
-    <div className="bg-desk min-h-dvh px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 lg:flex lg:justify-center">
-      <main className="w-full max-w-md space-y-4 md:max-w-2xl lg:max-w-4xl">
-        <div className="flex items-center justify-between gap-3">
-          <Link to="/" aria-label="Back to home">
-            <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
-              <ArrowLeft /> <span className="hidden sm:inline">Back to home</span>
-            </Button>
-          </Link>
-          <div className="flex min-w-0 items-center gap-0.5 sm:gap-1">
-            <Logo variant="icon" size={24} />
-            {isCrUser && (
-              <Button variant="ghost" size="sm" asChild aria-label="CR section">
-                <Link to="/cr">
-                  <ClipboardCheck /> <span className="hidden sm:inline">CR</span>
-                </Link>
-              </Button>
-            )}
-            <Button variant="ghost" size="sm" asChild aria-label="Settings">
-              <Link to="/settings">
-                <Settings /> <span className="hidden sm:inline">Settings</span>
-              </Link>
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Send feedback"
-              onClick={() => openFeedback({ page: "student" })}
-            >
-              <MessageSquare /> <span className="hidden sm:inline">Feedback</span>
-            </Button>
-            {profile && (
-              <Button variant="ghost" size="sm" aria-label="Log out" onClick={logout}>
-                <LogOut /> <span className="hidden sm:inline">Logout</span>
-              </Button>
-            )}
-          </div>
-        </div>
+    <div className="bg-desk min-h-dvh px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5">
+      <main className="mx-auto w-full max-w-md space-y-5 md:max-w-2xl">
+        {/* Account Center: identity, grouped settings links, sign out. */}
+        <AccountCenter />
 
-        {!profile ? (
-          <StudentSetup onLogin={login} onEnablePush={handleTogglePush} />
-        ) : (
-          <>
-            <StudentSetup onLogin={login} onEnablePush={handleTogglePush} />
-            <Button
-              variant={remindersOn ? "emerald" : "outline"}
-              className="w-full"
-              onClick={handleTogglePush}
-            >
-              <Bell className="size-4" />{" "}
-              {remindersOn ? "Reminders on — tap to off" : "Enable class reminders"}
-            </Button>
-            {iosHint && (
-              <p className="text-center font-bangla text-[11px] text-muted-foreground">
-                iPhone-e push-er jonno app-ta Home Screen-e add koro (Share → Add to Home Screen)।
-              </p>
-            )}
-            <InstallHint />
+        {/* Today's class — the reason most people open this page. */}
+        {profile ? (
+          <section className="space-y-3">
+            <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {t("yourClass")}
+            </h2>
             {journey ? (
               <>
                 <JourneyCard journey={journey} />
@@ -198,7 +140,7 @@ function StudentPage() {
                     })
                   }
                 >
-                  <Flag /> Report wrong class info
+                  <Flag /> {t("reportWrongInfo")}
                 </Button>
               </>
             ) : (
@@ -206,8 +148,38 @@ function StudentPage() {
                 এই সেমিস্টারের রুটিন এখনো যোগ করা হয়নি / Routine for this semester is not added yet.
               </p>
             )}
-          </>
+
+            <Button
+              variant={remindersOn ? "emerald" : "outline"}
+              className="w-full"
+              onClick={() => void handleTogglePush()}
+            >
+              <Bell className="size-4" />{" "}
+              {remindersOn ? `${t("reminderEnabled")} — ${t("on")}` : t("reminderEnabled")}
+            </Button>
+            {iosHint ? (
+              <p className="text-center font-bangla text-[11px] text-muted-foreground">
+                iPhone-e push-er jonno app-ta Home Screen-e add koro (Share → Add to Home Screen)।
+              </p>
+            ) : null}
+            <InstallHint />
+          </section>
+        ) : (
+          /* No class info yet: ask for it first — everything else depends on it. */
+          <StudentSetup onLogin={login} onEnablePush={handleTogglePush} />
         )}
+
+        {/* Escape hatch for changing class details without leaving the page. */}
+        {profile ? (
+          <details className="rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
+            <summary className="cursor-pointer px-4 py-3 text-xs font-semibold text-muted-foreground">
+              {t("editProfile")}
+            </summary>
+            <div className="border-t border-border p-4">
+              <StudentSetup onLogin={login} onEnablePush={handleTogglePush} />
+            </div>
+          </details>
+        ) : null}
       </main>
     </div>
   );

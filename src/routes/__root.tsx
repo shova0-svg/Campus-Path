@@ -10,6 +10,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/hooks/use-auth";
+import { PreferencesProvider } from "@/hooks/use-preferences";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ErrorState } from "@/components/sohoj/ErrorState";
 import { FeedbackHost } from "@/components/sohoj/FeedbackDialog";
@@ -148,8 +149,10 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <ErrorBoundary>
         <AuthProvider>
-          <Outlet />
-          <GlobalTabBar />
+          <PreferencesProvider>
+            <Outlet />
+            <GlobalTabBar />
+          </PreferencesProvider>
         </AuthProvider>
       </ErrorBoundary>
       <FeedbackHost />

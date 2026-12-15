@@ -45,3 +45,6 @@ journey-shots/
 
 # Local DB backups (may contain user rows; never committed)
 .backup/
+
+# Browser-journey screenshots (local evidence only; never committed)
+screenshots/

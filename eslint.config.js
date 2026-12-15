@@ -52,7 +52,9 @@ export default tseslint.config(
     // `use-auth.tsx` exports the `useAuth` hook next to `AuthProvider`. That
     // pairing is intentional and the file is not a component module, so the
     // fast-refresh rule does not apply to it.
-    files: ["src/hooks/use-auth.tsx"],
+    // `use-preferences.tsx` follows the same shape: `usePreferences` and
+    // `useTranslation` sit next to `PreferencesProvider`.
+    files: ["src/hooks/use-auth.tsx", "src/hooks/use-preferences.tsx"],
     rules: {
       "react-refresh/only-export-components": "off",
     },
