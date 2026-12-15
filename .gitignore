@@ -51,3 +51,6 @@ screenshots/
 
 # Phase A UI audit screenshots (local evidence only; never committed)
 ui-review/
+
+# Graphify knowledge graph output (regenerate with /graphify)
+graphify-out/

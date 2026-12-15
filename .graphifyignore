@@ -1,0 +1,13 @@
+# Agent tooling — not project content.
+# .claude/ holds the skills/agents documentation for this repo's own toolchain
+# (43 of the 53 markdown docs). Indexing them floods the semantic pass with
+# tool internals and pollutes communities with skill names.
+.claude/
+.puku-cli/
+.lovable/
+
+# Generated / binary assets with no extractable semantic content.
+public/icons/
+public/brand/
+public/og-image.png
+public/rpi-campus-3d.jpg
