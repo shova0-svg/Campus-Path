@@ -164,7 +164,13 @@ async function inspect(page) {
       const labelledText = labelledBy
         ? (document.getElementById(labelledBy)?.textContent ?? "").trim()
         : "";
-      if (!hasText && !name && !labelledText) {
+      // A form control can be named by an associated <label for="id">, which
+      // is the standard way to label a select or an input.
+      const id = el.getAttribute("id");
+      const labelText = id
+        ? (document.querySelector(`label[for="${CSS.escape(id)}"]`)?.textContent ?? "").trim()
+        : "";
+      if (!hasText && !name && !labelledText && !labelText) {
         unnamedIcons.push(el.className?.toString().slice(0, 70));
       }
     }

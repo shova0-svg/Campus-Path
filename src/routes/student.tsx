@@ -4,7 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Bell, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageFrame } from "@/components/shell/PageFrame";
-import { JourneyCard } from "@/components/sohoj/JourneyCard";
+import { JourneyPanel } from "@/components/shell/JourneyPanel";
 import { StudentSetup } from "@/components/sohoj/StudentSetup";
 import { AccountCenter } from "@/components/sohoj/AccountCenter";
 import { buildingsResource } from "@/lib/resources";
@@ -128,7 +128,7 @@ function StudentPage() {
             </h2>
             {journey ? (
               <>
-                <JourneyCard journey={journey} />
+                <JourneyPanel journey={journey} buildings={buildings[profile.instituteId] ?? []} />
                 <Button
                   variant="ghost"
                   size="sm"

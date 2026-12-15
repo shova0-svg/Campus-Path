@@ -78,6 +78,7 @@ import { removeTeacherRow, upsertTeacherRow } from "@/lib/repo/teachers";
 import { addAdminByEmail, removeAdminRow } from "@/lib/repo/admins";
 import type { Building } from "@/lib/campus-data";
 import { NavigationView } from "@/components/sohoj/NavigationView";
+import { CampusMapSplit } from "@/components/shell/CampusMapSplit";
 const CampusMap = lazy(() =>
   import("@/components/sohoj/CampusMap").then((m) => ({ default: m.CampusMap })),
 );
@@ -113,7 +114,15 @@ import {
   type StartPointId,
 } from "@/lib/campus-data";
 import { decodeQr, type QrTarget } from "@/lib/qr";
-import { parseShift, parseStudent, STUDENT_KEY, type StudentProfile } from "@/lib/student";
+import {
+  matchRoutine,
+  nextClassJourney,
+  parseShift,
+  parseStudent,
+  STUDENT_KEY,
+  type StudentProfile,
+} from "@/lib/student";
+import { HomeDashboard } from "@/components/shell/HomeDashboard";
 import {
   deleteTeacher,
   teacherForSave,
@@ -313,6 +322,15 @@ function Index() {
     ) % 24;
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const liveNow = currentClasses(instituteRoutines, now);
+  // The student's next class, used by the Home dashboard's journey card.
+  const studentJourney = useMemo(
+    () => (studentProfile ? nextClassJourney(studentProfile, now, buildings) : null),
+    [studentProfile, now, buildings],
+  );
+  const studentRoutine = useMemo(
+    () => (studentProfile ? matchRoutine(studentProfile) : null),
+    [studentProfile],
+  );
   const results = useMemo(
     () => sortRooms(searchLocations(locations, buildings, query, filter)),
     [locations, buildings, query, filter],
@@ -544,6 +562,95 @@ function Index() {
 
   if (!authLoading && !user) return <LandingPage />;
 
+  // The view switcher sits above every view, so a student can move between
+  // the destinations, the routine, the notices and the map at any time.
+  const viewTabs =
+    institute.map || instituteRoutines.length > 0 ? (
+      <div
+        className={cn(
+          "grid gap-1 rounded-2xl border border-border bg-card p-1 shadow-[var(--shadow-card)]",
+          "grid-cols-4",
+        )}
+        role="tablist"
+        aria-label="Campus view"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "list"}
+          onClick={() => setView("list")}
+          className={cn(
+            "flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-0.5 py-2.5 text-[10px] font-semibold transition-all sm:gap-1.5 sm:px-1 sm:text-xs",
+            view === "list"
+              ? "bg-primary text-primary-foreground shadow-[var(--shadow-card)]"
+              : "text-muted-foreground",
+          )}
+        >
+          <List className="size-3.5 shrink-0 sm:size-4" /> <span className="sm:hidden">Places</span>
+          <span className="hidden sm:inline">Destinations</span>
+        </button>
+        {instituteRoutines.length > 0 && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === "routine"}
+            onClick={() => {
+              setSelectedId(null);
+              setView("routine");
+            }}
+            className={cn(
+              "flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-0.5 py-2.5 text-[10px] font-semibold transition-all sm:gap-1.5 sm:px-1 sm:text-xs",
+              view === "routine"
+                ? "bg-primary text-primary-foreground shadow-[var(--shadow-card)]"
+                : "text-muted-foreground",
+            )}
+          >
+            <BookOpen className="size-3.5 shrink-0 sm:size-4" />{" "}
+            <span className="sm:hidden">Routine</span>
+            <span className="hidden sm:inline">Class Routine</span>
+          </button>
+        )}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "notice"}
+          onClick={() => {
+            setSelectedId(null);
+            setView("notice");
+          }}
+          className={cn(
+            "flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-0.5 py-2.5 text-[10px] font-semibold transition-all sm:gap-1.5 sm:px-1 sm:text-xs",
+            view === "notice"
+              ? "bg-primary text-primary-foreground shadow-[var(--shadow-card)]"
+              : "text-muted-foreground",
+          )}
+        >
+          <BellRing className="size-3.5 shrink-0 sm:size-4" /> Notice
+        </button>
+        {institute.map && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === "map"}
+            onClick={() => {
+              setSelectedId(null);
+              setView("map");
+            }}
+            className={cn(
+              "flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-0.5 py-2.5 text-[10px] font-semibold transition-all sm:gap-1.5 sm:px-1 sm:text-xs",
+              view === "map"
+                ? "bg-primary text-primary-foreground shadow-[var(--shadow-card)]"
+                : "text-muted-foreground",
+            )}
+          >
+            <MapIcon className="size-3.5 shrink-0 sm:size-4" />{" "}
+            <span className="sm:hidden">Map</span>
+            <span className="hidden sm:inline">Campus Map</span>
+          </button>
+        )}
+      </div>
+    ) : null;
+
   return (
     <Suspense
       fallback={
@@ -552,9 +659,19 @@ function Index() {
         </div>
       }
     >
-      <div className="bg-desk min-h-screen md:px-6 lg:flex lg:items-start lg:justify-center lg:gap-12 lg:px-10 lg:py-10">
-        {/* Desktop pitch panel */}
-        <aside className="hidden max-w-sm pt-16 xl:block">
+      {/* The signed-out landing page gets the marketing background and the
+          pitch panel. A signed-in student gets the shell, so their dashboard
+          uses the full width instead. */}
+      <div
+        className={
+          user
+            ? "min-h-screen md:px-6 lg:px-10 lg:py-8"
+            : "bg-desk min-h-screen md:px-6 lg:flex lg:items-start lg:justify-center lg:gap-12 lg:px-10 lg:py-10"
+        }
+      >
+        {/* Desktop pitch panel — the marketing panel is for signed-out
+            visitors only; a signed-in student has the shell sidebar. */}
+        <aside className={`hidden max-w-sm pt-16 xl:block ${user ? "xl:hidden" : ""}`}>
           <Logo variant="icon" size={36} className="size-14" />
           <h1 className="mt-6 text-4xl font-bold leading-tight text-primary">
             Every room,
@@ -584,8 +701,16 @@ function Index() {
         </aside>
 
         {/* App frame. The shell owns the navigation, so the content column is
-            free to use the full container width instead of a phone shape. */}
-        <main className="w-full max-w-md bg-background pb-[env(safe-area-inset-bottom)] md:max-w-3xl md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-float)] lg:max-w-5xl lg:rounded-[2rem]">
+            free to use the full container width instead of a phone shape.
+            A signed-in student also gets a wider frame, because the dashboard
+            needs room for its two columns. */}
+        <main
+          className={
+            user
+              ? "w-full max-w-md bg-background pb-[env(safe-area-inset-bottom)] md:max-w-3xl md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-float)] lg:max-w-none lg:rounded-[2rem]"
+              : "w-full max-w-md bg-background pb-[env(safe-area-inset-bottom)] md:max-w-3xl md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-float)] lg:max-w-5xl lg:rounded-[2rem]"
+          }
+        >
           <Onboarding />
 
           {/* Header */}
@@ -663,99 +788,85 @@ function Index() {
                 </div>
               </Link>
             )}
-            {studentProfile && classUpdates.length > 0 && (
-              <Link to="/updates" className="animate-rise block">
-                <section className="rounded-3xl border border-border bg-card p-4 shadow-[var(--shadow-card)]">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="flex items-center gap-1.5 text-sm font-semibold">
-                      <BellRing className="size-4 text-primary" /> Class Updates / ক্লাস আপডেট
-                    </p>
-                    {unreadCount > 0 && (
-                      <span className="rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">
-                        {unreadCount} new
-                      </span>
-                    )}
-                  </div>
-                  <ul className="mt-2 space-y-1.5">
-                    {classUpdates.slice(0, 3).map((u) => (
-                      <li key={u.id} className="flex items-start gap-2 text-xs">
-                        <span
-                          className={`mt-0.5 size-2 shrink-0 rounded-full ${u.urgent ? "bg-destructive" : "bg-primary"}`}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{u.title}</span>
-                          <span className="text-[10px] text-muted-foreground">
-                            {UPDATE_TYPES.find((t) => t.id === u.type)?.label.split(" / ")[0]} ·{" "}
-                            {dateLabel(u.eventDate)}
-                          </span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-2 text-[11px] font-semibold text-primary">See all / সব দেখুন →</p>
-                </section>
-              </Link>
+            {/* The signed-in dashboard leads the destinations view: NOW, the
+                journey, today's routine, the live-campus list and the quick
+                actions. The room search and the destination list stay below it. */}
+            {view === "list" && studentProfile && (
+              <HomeDashboard
+                profile={studentProfile}
+                journey={studentJourney}
+                buildings={buildings}
+                live={liveNow}
+                updates={classUpdates}
+                unreadCount={unreadCount}
+              />
             )}
-            <div className="grid-cols-1 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {/* Right now — details live on their own page */}
-              <Link to="/right-now" className="animate-rise block">
-                <section className="overflow-hidden rounded-3xl border border-primary/10 bg-card shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/30">
-                  <div className="flex items-center gap-3 p-4">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-                      <CalendarClock className="size-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">
-                        Right now on campus
+            {/* Without a class profile the dashboard cannot be built, so these
+                shortcuts are the way in. */}
+            {view === "list" && !studentProfile && (
+              <div className="grid-cols-1 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {/* Right now — details live on their own page */}
+                <Link to="/right-now" className="animate-rise block">
+                  <section className="overflow-hidden rounded-3xl border border-primary/10 bg-card shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/30">
+                    <div className="flex items-center gap-3 p-4">
+                      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
+                        <CalendarClock className="size-5" />
                       </span>
-                      <span className="font-bangla mt-0.5 block truncate text-xs text-muted-foreground">
-                        এখন কী চলছে
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">
+                          Right now on campus
+                        </span>
+                        <span className="font-bangla mt-0.5 block truncate text-xs text-muted-foreground">
+                          এখন কী চলছে
+                        </span>
                       </span>
-                    </span>
-                    <span className="shrink-0 rounded-full bg-emerald-soft px-2.5 py-1 text-[10px] font-bold text-emerald">
-                      {liveNow.length} live
-                    </span>
-                    <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-                  </div>
-                </section>
-              </Link>
+                      <span className="shrink-0 rounded-full bg-emerald-soft px-2.5 py-1 text-[10px] font-bold text-emerald">
+                        {liveNow.length} live
+                      </span>
+                      <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+                    </div>
+                  </section>
+                </Link>
 
-              {/* Student account + class journey */}
-              <Link to="/student" className="animate-rise block">
-                <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/30">
-                  <div className="flex items-center gap-3 p-4">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-                      <UserRound className="size-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">Student Account</span>
-                      <span className="font-bangla mt-0.5 block truncate text-xs text-muted-foreground">
-                        পরের ক্লাসের যাত্রা
+                {/* Student account + class journey */}
+                <Link to="/student" className="animate-rise block">
+                  <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/30">
+                    <div className="flex items-center gap-3 p-4">
+                      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
+                        <UserRound className="size-5" />
                       </span>
-                    </span>
-                    <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-                  </div>
-                </section>
-              </Link>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">
+                          Student Account
+                        </span>
+                        <span className="font-bangla mt-0.5 block truncate text-xs text-muted-foreground">
+                          পরের ক্লাসের যাত্রা
+                        </span>
+                      </span>
+                      <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+                    </div>
+                  </section>
+                </Link>
 
-              {/* Faculty directory */}
-              <Link to="/teachers" className="animate-rise block">
-                <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/30">
-                  <div className="flex items-center gap-3 p-4">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-soft text-emerald">
-                      <UserRound className="size-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">Teachers</span>
-                      <span className="font-bangla mt-0.5 block truncate text-xs text-muted-foreground">
-                        বিভাগভিত্তিক শিক্ষক তালিকা
+                {/* Faculty directory */}
+                <Link to="/teachers" className="animate-rise block">
+                  <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/30">
+                    <div className="flex items-center gap-3 p-4">
+                      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-soft text-emerald">
+                        <UserRound className="size-5" />
                       </span>
-                    </span>
-                    <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-                  </div>
-                </section>
-              </Link>
-            </div>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">Teachers</span>
+                        <span className="font-bangla mt-0.5 block truncate text-xs text-muted-foreground">
+                          বিভাগভিত্তিক শিক্ষক তালিকা
+                        </span>
+                      </span>
+                      <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+                    </div>
+                  </section>
+                </Link>
+              </div>
+            )}
 
             {/* Current location */}
             <section className="rounded-3xl border border-border bg-card p-4 shadow-[var(--shadow-float)]">
@@ -811,92 +922,7 @@ function Index() {
               </p>
             </section>
 
-            {(institute.map || instituteRoutines.length > 0) && (
-              <div
-                className={cn(
-                  "grid gap-1 rounded-2xl border border-border bg-card p-1 shadow-[var(--shadow-card)]",
-                  "grid-cols-4",
-                )}
-                role="tablist"
-                aria-label="Campus view"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === "list"}
-                  onClick={() => setView("list")}
-                  className={cn(
-                    "flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-0.5 py-2.5 text-[10px] font-semibold transition-all sm:gap-1.5 sm:px-1 sm:text-xs",
-                    view === "list"
-                      ? "bg-primary text-primary-foreground shadow-[var(--shadow-card)]"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  <List className="size-3.5 shrink-0 sm:size-4" />{" "}
-                  <span className="sm:hidden">Places</span>
-                  <span className="hidden sm:inline">Destinations</span>
-                </button>
-                {instituteRoutines.length > 0 && (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={view === "routine"}
-                    onClick={() => {
-                      setSelectedId(null);
-                      setView("routine");
-                    }}
-                    className={cn(
-                      "flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-0.5 py-2.5 text-[10px] font-semibold transition-all sm:gap-1.5 sm:px-1 sm:text-xs",
-                      view === "routine"
-                        ? "bg-primary text-primary-foreground shadow-[var(--shadow-card)]"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    <BookOpen className="size-3.5 shrink-0 sm:size-4" />{" "}
-                    <span className="sm:hidden">Routine</span>
-                    <span className="hidden sm:inline">Class Routine</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={view === "notice"}
-                  onClick={() => {
-                    setSelectedId(null);
-                    setView("notice");
-                  }}
-                  className={cn(
-                    "flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-0.5 py-2.5 text-[10px] font-semibold transition-all sm:gap-1.5 sm:px-1 sm:text-xs",
-                    view === "notice"
-                      ? "bg-primary text-primary-foreground shadow-[var(--shadow-card)]"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  <BellRing className="size-3.5 shrink-0 sm:size-4" /> Notice
-                </button>
-                {institute.map && (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={view === "map"}
-                    onClick={() => {
-                      setSelectedId(null);
-                      setView("map");
-                    }}
-                    className={cn(
-                      "flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-0.5 py-2.5 text-[10px] font-semibold transition-all sm:gap-1.5 sm:px-1 sm:text-xs",
-                      view === "map"
-                        ? "bg-primary text-primary-foreground shadow-[var(--shadow-card)]"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    <MapIcon className="size-3.5 shrink-0 sm:size-4" />{" "}
-                    <span className="sm:hidden">Map</span>
-                    <span className="hidden sm:inline">Campus Map</span>
-                  </button>
-                )}
-              </div>
-            )}
+            {viewTabs}
 
             {qrBuilding && qrBuilding.instituteId === institute.id ? (
               <BuildingView
@@ -954,9 +980,24 @@ function Index() {
                 onRefresh={() => void noticesApi.refresh()}
               />
             ) : view === "map" && institute.map ? (
-              <CampusMap
-                map={institute.map}
-                instituteName={institute.name}
+              <CampusMapSplit
+                map={
+                  <CampusMap
+                    map={institute.map}
+                    instituteName={institute.name}
+                    onSelectBuilding={(id) => {
+                      const b = buildings.find((x) => x.id === id);
+                      if (b) {
+                        setFilter("all");
+                        setQuery(b.name);
+                        setView("list");
+                      }
+                    }}
+                  />
+                }
+                buildings={buildings}
+                locations={locations}
+                selectedBuildingId={selectedBuildingId}
                 onSelectBuilding={(id) => {
                   const b = buildings.find((x) => x.id === id);
                   if (b) {
