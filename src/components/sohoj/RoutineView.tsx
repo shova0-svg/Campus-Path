@@ -1,5 +1,5 @@
 import { safeGet } from "@/lib/storage";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
   ChevronDown,
@@ -53,6 +53,14 @@ import { resolveTeacher } from "@/lib/routine-teachers";
 import { phoneHref, TEACHERS, type Teacher } from "@/lib/teachers";
 import { INSTITUTES } from "@/lib/campus-data";
 import { cn } from "@/lib/utils";
+import {
+  countdownText,
+  endsAtLabel,
+  remainingLabel,
+  routineCountdown,
+  type CountdownState,
+} from "@/lib/routine-countdown";
+import { useNow } from "@/hooks/use-now";
 
 interface Props {
   profileSemester?: number | null;
@@ -167,21 +175,30 @@ function RoutineBody({
   teachers: Teacher[];
   onSelectRoom?: (room: string) => void;
 }) {
-  const [now, setNow] = useState(() => new Date());
   const [activeDay, setActiveDay] = useState<Day>(() => dhakaNow().day ?? "Sun");
   const [weekOpen, setWeekOpen] = useState(false);
   const [subjectsOpen, setSubjectsOpen] = useState(false);
   const [teacherInfo, setTeacherInfo] = useState<Teacher | null>(null);
 
+  // One shared clock for the whole screen. It re-reads Date.now() on every
+  // tick, so it never drifts after the tab was hidden, and it wakes up exactly
+  // at the next Dhaka midnight.
+  //
+  // A one-second tick keeps the countdown live; the shared clock always
+  // re-reads Date.now(), so it never drifts after the tab was hidden.
+  const tick = useNow(1000);
+
+  // The day can change while the screen is open (Dhaka midnight).
   useEffect(() => {
-    setActiveDay(dhakaNow().day ?? "Sun");
-    const timer = window.setInterval(() => {
-      const current = dhakaNow();
-      setNow(new Date());
-      setActiveDay(current.day ?? "Sun");
-    }, 60_000);
-    return () => window.clearInterval(timer);
-  }, [routine.semester]);
+    setActiveDay(dhakaNow(tick).day ?? "Sun");
+  }, [tick]);
+
+  const now = tick;
+  const isTodayTab = activeDay === dhakaNow(tick).day;
+  const countdown = useMemo(
+    () => (isTodayTab ? routineCountdown(routine, tick) : null),
+    [isTodayTab, routine, tick],
+  );
 
   const isWeekend = dhakaNow(now).day === null;
   const today = dhakaNow(now).day;
@@ -248,6 +265,8 @@ function RoutineBody({
           আজ ক্লাস নেই / No classes today — showing Sunday
         </p>
       )}
+
+      {countdown && <RoutineStatusStrip countdown={countdown} />}
 
       <div className="space-y-2 p-4">
         {PERIODS.map((period) => {
@@ -347,6 +366,15 @@ function RoutineBody({
                   </div>
                 </div>
               </div>
+
+              {countdown && isNow && countdown.current?.block === block && (
+                <CountdownRow countdown={countdown} />
+              )}
+              {countdown && isNext && !isNow && countdown.next?.block === block && (
+                <p className="mt-2 text-[11px] font-semibold text-primary">
+                  {countdownText(countdown.startsInMs, "starts")}
+                </p>
+              )}
             </div>
           );
         })}
@@ -625,4 +653,108 @@ export function RoutineView({
       )}
     </div>
   );
+}
+
+/**
+ * The live countdown on the running class card: the remaining time, a thin
+ * progress bar and the end time.
+ */
+function CountdownRow({ countdown }: { countdown: CountdownState }) {
+  const { primary } = remainingLabel(countdown.endsInMs);
+  const urgent = countdown.endsInMs < 5 * 60_000;
+  const veryUrgent = countdown.endsInMs < 60_000;
+  return (
+    <div className="mt-2 space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <p
+          className={cn(
+            "text-[11px] font-bold",
+            veryUrgent ? "text-destructive" : urgent ? "text-amber-600" : "text-emerald",
+          )}
+        >
+          {countdownText(countdown.endsInMs, "ends")}
+        </p>
+        {countdown.current && (
+          <span className="shrink-0 text-[10px] text-muted-foreground">
+            {endsAtLabel(countdown.current)}
+          </span>
+        )}
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Class progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(countdown.progress * 100)}
+        className="h-1 w-full overflow-hidden rounded-full bg-muted"
+      >
+        <div
+          className={cn(
+            "h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none",
+            urgent ? "bg-destructive" : "bg-emerald",
+          )}
+          style={{ width: `${Math.round(countdown.progress * 100)}%` }}
+        />
+      </div>
+      <span className="sr-only">{primary}</span>
+    </div>
+  );
+}
+
+/**
+ * The summary strip at the top of today's view: what is happening right now
+ * and what comes next.
+ */
+function RoutineStatusStrip({ countdown }: { countdown: CountdownState }) {
+  if (countdown.kind === "no-classes") {
+    return (
+      <div className="border-b border-border bg-muted/50 px-4 py-2.5 text-center">
+        <p className="font-bangla text-xs font-semibold text-muted-foreground">
+          আজ ক্লাস নেই / No classes today
+        </p>
+      </div>
+    );
+  }
+
+  if (countdown.kind === "after-last") {
+    return (
+      <div className="border-b border-border bg-muted/50 px-4 py-2.5 text-center">
+        <p className="font-bangla text-xs font-semibold text-muted-foreground">
+          আজকের ক্লাস শেষ / Today's classes are over
+        </p>
+      </div>
+    );
+  }
+
+  if (countdown.kind === "running" && countdown.current) {
+    return (
+      <div className="border-b border-border bg-emerald-soft/40 px-4 py-2.5">
+        <p className="text-xs font-semibold text-emerald">
+          {countdown.current.subject.name} · {countdown.current.block.room}
+        </p>
+        <p className="mt-0.5 text-[11px] font-bold text-emerald">
+          {countdownText(countdown.endsInMs, "ends")}
+        </p>
+      </div>
+    );
+  }
+
+  if (countdown.next) {
+    const beforeFirst = countdown.kind === "before-first";
+    return (
+      <div className="border-b border-border bg-muted/50 px-4 py-2.5">
+        <p className="font-bangla text-xs font-semibold text-muted-foreground">
+          {beforeFirst
+            ? "এখন কোনো ক্লাস নেই / No class right now"
+            : "এখন কোনো ক্লাস নেই / Free period right now"}
+        </p>
+        <p className="mt-0.5 text-[11px] font-semibold text-primary">
+          {beforeFirst ? "প্রথম ক্লাস শুরু হতে" : "পরের ক্লাস"} {countdown.next.subject.name} (
+          {countdown.next.block.room}) — {countdownText(countdown.startsInMs, "starts")}
+        </p>
+      </div>
+    );
+  }
+
+  return null;
 }
