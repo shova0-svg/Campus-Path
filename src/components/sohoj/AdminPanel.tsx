@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   BellRing,
+  Bot,
   Building2,
   BarChart3,
   LogOut,
@@ -72,7 +73,13 @@ import { TeacherAccounts } from "./TeacherAccounts";
 import { CrAdmin } from "./CrAdmin";
 import { ShopAdmin } from "./ShopAdmin";
 import type { NoticesApi } from "@/hooks/use-notices";
-import { listFeedback, listUsageEvents, type FeedbackRow } from "@/lib/repo/feedback";
+import {
+  listAiFeedback,
+  listFeedback,
+  listUsageEvents,
+  type AiFeedbackRow,
+  type FeedbackRow,
+} from "@/lib/repo/feedback";
 import { aggregateUsage, type UsageEvent } from "@/lib/stats";
 import {
   categoryLabel,
@@ -90,6 +97,7 @@ type Tab =
   | "qr"
   | "notices"
   | "feedback"
+  | "ai"
   | "stats"
   | "admins"
   | "shop";
@@ -151,6 +159,7 @@ export function AdminPanel({
   const [newAdminInstitute, setNewAdminInstitute] = useState(allowedInstituteIds[0] ?? "rpi");
   const [feedbackRows, setFeedbackRows] = useState<FeedbackRow[]>([]);
   const [feedbackFilter, setFeedbackFilter] = useState<FeedbackCategory | "all">("all");
+  const [aiRows, setAiRows] = useState<AiFeedbackRow[]>([]);
   const [usageEvents, setUsageEvents] = useState<UsageEvent[]>([]);
   const [statsDays, setStatsDays] = useState(7);
   const [panelLoading, setPanelLoading] = useState(false);
@@ -169,17 +178,23 @@ export function AdminPanel({
     : INSTITUTES.filter((i) => allowedInstituteIds.includes(i.id));
   const institute = manageable.find((i) => i.id === instituteId) ?? manageable[0] ?? INSTITUTES[0];
   useEffect(() => {
-    if (!open || (tab !== "feedback" && tab !== "stats")) return;
+    if (!open || (tab !== "feedback" && tab !== "stats" && tab !== "ai")) return;
     setPanelLoading(true);
     const load =
-      tab === "feedback" ? listFeedback(institute.id) : listUsageEvents(institute.id, 30);
+      tab === "feedback"
+        ? listFeedback(institute.id)
+        : tab === "ai"
+          ? listAiFeedback(institute.id)
+          : listUsageEvents(institute.id, 30);
     void load
       .then((rows) => {
         if (tab === "feedback") setFeedbackRows(rows as FeedbackRow[]);
+        else if (tab === "ai") setAiRows(rows as AiFeedbackRow[]);
         else setUsageEvents(rows as UsageEvent[]);
       })
       .catch(() => {
         if (tab === "feedback") setFeedbackRows([]);
+        else if (tab === "ai") setAiRows([]);
         else setUsageEvents([]);
       })
       .finally(() => setPanelLoading(false));
@@ -210,6 +225,7 @@ export function AdminPanel({
     { id: "qr", label: "QR", icon: QrCode },
     { id: "notices", label: "Notice", icon: BellRing },
     { id: "feedback", label: "Feedback", icon: MessageSquare },
+    { id: "ai", label: "AI answers", icon: Bot },
     { id: "stats", label: "Stats", icon: BarChart3 },
     ...(isSuper ? [{ id: "admins" as Tab, label: "Admins", icon: Users }] : []),
     ...(isSuper ? [{ id: "shop" as Tab, label: "Shop", icon: ShoppingBag }] : []),
@@ -222,7 +238,7 @@ export function AdminPanel({
           className={cn(
             "fixed left-0 top-0 flex h-[100dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0",
             "sm:left-[50%] sm:top-[50%] sm:h-auto sm:max-h-[92dvh] sm:w-full sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-3xl",
-            tab === "feedback" || tab === "stats" || tab === "notices"
+            tab === "feedback" || tab === "stats" || tab === "notices" || tab === "ai"
               ? "sm:max-w-2xl lg:max-w-3xl"
               : "sm:max-w-2xl",
           )}
@@ -643,7 +659,7 @@ export function AdminPanel({
               </ul>
             </div>
           )}
-          {(tab === "feedback" || tab === "stats") && (
+          {(tab === "feedback" || tab === "stats" || tab === "ai") && (
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
               {panelLoading && (
                 <p className="py-6 text-center text-xs text-muted-foreground">Loading…</p>
@@ -688,6 +704,70 @@ export function AdminPanel({
                             {f.page ? `${f.page} · ` : ""}
                             {new Date(f.created_at).toLocaleString()}
                           </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+              {!panelLoading && tab === "ai" && (
+                <>
+                  {aiRows.length === 0 ? (
+                    <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+                      Ekhono kono AI feedback nei.
+                    </p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {aiRows.map((r) => (
+                        <li key={r.id} className="rounded-2xl border border-border bg-card p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              {r.vote === "up" && (
+                                <span className="rounded-full bg-emerald-soft px-2 py-0.5 text-[10px] font-bold text-emerald">
+                                  👍 Helpful
+                                </span>
+                              )}
+                              {r.vote === "down" && (
+                                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                                  👎 Not helpful
+                                </span>
+                              )}
+                              {r.reported && (
+                                <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-bold text-destructive">
+                                  Reported
+                                </span>
+                              )}
+                              {!r.vote && !r.reported && (
+                                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+                                  —
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[10px] text-muted-foreground">
+                              {new Date(r.created_at).toLocaleString()}
+                            </span>
+                          </div>
+
+                          {r.reason && (
+                            <p className="mt-1.5 rounded-lg bg-destructive/5 p-2 text-xs text-foreground">
+                              {r.reason}
+                            </p>
+                          )}
+                          {r.question && (
+                            <p className="mt-1.5 text-[11px] text-muted-foreground">
+                              <span className="font-semibold text-foreground">Q:</span> {r.question}
+                            </p>
+                          )}
+                          {r.answer && (
+                            <p className="mt-1 whitespace-pre-wrap break-words text-[11px] text-muted-foreground">
+                              <span className="font-semibold text-foreground">A:</span> {r.answer}
+                            </p>
+                          )}
+                          {r.request_id && (
+                            <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+                              ref: {r.request_id}
+                            </p>
+                          )}
                         </li>
                       ))}
                     </ul>
