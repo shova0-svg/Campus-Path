@@ -356,6 +356,43 @@ listing) and B14 (dead `EditDialog`) in `PROJECT_STATUS.md`.
 - Super admin assigns CRs by email in Admin Panel → CRs. Only verified emails count. Client keeps an offline cache at `class-updates-v1:*`; posting requires network.
 - Student side: home "Class Updates" card, `/updates`, seen marker `class-updates-seen-v1`. CR side: `/cr`.
 
+### Class update expiry (fixed 2026-12-15)
+
+- **The rule:** an update is visible until the END of its `event_date` in Asia/Dhaka
+  (`23:59:59.999`), or for 7 days after `created_at` when it has no `event_date`.
+  The expiry instant is `public.class_update_expiry(event_date, created_at)`; the
+  client mirror is `expiryFor()` in `src/lib/class-updates.ts`. Both must agree —
+  change one, change the other.
+- **Migrations `20261129000001` / `...002` / `...003`** (all applied to
+  `trdefthkfdnchbgshgvk`):
+  - `...00001` — `expires_at` becomes `NOT NULL`, the trigger runs on INSERT **and**
+    UPDATE, existing `NULL` expiries are backfilled.
+  - `...00002` — **corrects a 24-hour off-by-one.** The original trigger used
+    `(event_date + 1 day) at 23:59:59`, so an update dated 2026-11-29 expired
+    2026-11-30 23:59:59 instead of 2026-11-29 23:59:59. It now uses
+    `event_date at 23:59:59`.
+  - `...00003` — moves the expiry to `23:59:59.999`, because the read policy uses
+    `expires_at > now()` and a plain `23:59:59` would hide the update one second
+    early.
+- **RLS:** `class updates read` only returns `expires_at > now()` to a **student**
+  of that class. The CR of that class, institute admins and super admins still
+  read expired rows, which is what the CR page's "Past updates / পুরনো আপডেট"
+  section needs.
+- **Client:** `useClassUpdates()` filters with `isActive()` — this was the bug.
+  The hook used to return every row, so an expired update stayed on Home and on
+  `/updates` forever. The banner (`summarizeForBanner()`) was already correct.
+- **Re-evaluation without a reload:** `src/hooks/use-now.ts` is one shared clock
+  for the whole app — a 60 s tick, an immediate refresh on `focus` /
+  `visibilitychange`, and an exact wake-up at the next Dhaka midnight. It always
+  re-reads `Date.now()`, never a decremented counter, so it cannot drift.
+- **Cache:** `createResource()` takes an optional `prune` that runs on read AND on
+  write. `classUpdatesResource()` prunes expired rows, so an expired item can
+  never come back from the offline snapshot.
+- **Live proof:** `scripts/class-update-seed.sql` + `scripts/class-update-proof.mjs`
+  + `scripts/class-update-cleanup.sql`. 11/11 checks passed against the real
+  PostgREST API: the student saw only today's and tomorrow's updates, the CR saw
+  all three, and a student of another class saw none.
+
 ## Teacher accounts
 
 - Admin Panel → Teacher Accounts creates auth users for routine teachers via `create-teacher-account` Edge Function (admin JWT + `institute_admins` check, service key only in Edge secrets). Temporary password is returned once to the admin.

@@ -1,7 +1,14 @@
 import { safeGet, safeSet } from "@/lib/storage";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { classKeyOf, sortUpdates, type ClassKey, type ClassUpdate } from "@/lib/class-updates";
+import {
+  classKeyOf,
+  isActive,
+  sortUpdates,
+  type ClassKey,
+  type ClassUpdate,
+} from "@/lib/class-updates";
 import { classUpdatesResource } from "@/lib/repo/classUpdates";
+import { useNow } from "@/hooks/use-now";
 import { parseShift, type StudentProfile } from "@/lib/student";
 
 const SEEN_KEY = "class-updates-seen-v1";
@@ -33,6 +40,10 @@ export function useClassUpdates(profile: StudentProfile | null) {
   const [updates, setUpdates] = useState<ClassUpdate[]>(() => resource?.get() ?? []);
   const [seen, setSeen] = useState<Record<string, string>>(() => readSeen());
 
+  // Re-evaluates every minute, on focus/visibility change and at Dhaka midnight,
+  // so an update disappears the moment its date passes — no reload needed.
+  const now = useNow(60_000);
+
   useEffect(() => {
     if (!resource) {
       setUpdates([]);
@@ -43,7 +54,14 @@ export function useClassUpdates(profile: StudentProfile | null) {
     return resource.subscribe(setUpdates);
   }, [resource]);
 
-  const sorted = useMemo(() => sortUpdates(updates), [updates]);
+  // Only updates that are still active are shown to students. An update with an
+  // event_date stays visible until the end of that date in Asia/Dhaka; one
+  // without an event_date lives for 7 days after it was created.
+  const sorted = useMemo(
+    () => sortUpdates(updates.filter((u) => isActive(u, now))),
+    [updates, now],
+  );
+
   const keyString = key ? classKeyOf(key) : "";
   const lastSeen = seen[keyString] ?? "";
   const unreadCount = sorted.filter((u) => u.createdAt > lastSeen).length;

@@ -71,6 +71,27 @@ export function isActive(update: ClassUpdate, now: Date = new Date()): boolean {
   return new Date(update.expiresAt).getTime() > now.getTime();
 }
 
+/**
+ * The expiry the database computes for an update.
+ *
+ * Mirrors `public.class_update_expiry()` in
+ * `supabase/migrations/20261129000002_class_update_expiry_same_day.sql`:
+ *   - with an event_date: the END of that date in Asia/Dhaka (23:59:59)
+ *   - without one: 7 days after created_at
+ *
+ * Kept in one place so the client and the database can never drift.
+ */
+export function expiryFor(eventDate: string | null | undefined, createdAt: string | Date): string {
+  if (!eventDate) {
+    const created = typeof createdAt === "string" ? new Date(createdAt) : createdAt;
+    return new Date(created.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  }
+  const [year, month, day] = eventDate.split("-").map(Number);
+  return new Date(
+    Date.UTC(year!, month! - 1, day!, 23, 59, 59, 999) - 6 * 60 * 60 * 1000,
+  ).toISOString();
+}
+
 export function sortUpdates(updates: ClassUpdate[]): ClassUpdate[] {
   return [...updates].sort((a, b) => {
     if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
@@ -107,6 +128,16 @@ export function dateLabel(eventDate: string | null | undefined, now: Date = new 
   if (isToday(eventDate, now)) return "আজ / Today";
   if (isTomorrow(eventDate, now)) return "কাল / Tomorrow";
   return eventDate || "—";
+}
+
+/**
+ * The bilingual "visible until" hint shown to the CR while posting.
+ * An update with an event date disappears at the end of that date in Dhaka;
+ * one without an event date lives for 7 days.
+ */
+export function visibleUntilLabel(eventDate: string, now: Date = new Date()): string {
+  if (!eventDate) return "৭ দিন পর্যন্ত দেখা যাবে / Visible for 7 days";
+  return `এটি ${eventDate} রাত ১২টা পর্যন্ত দেখা যাবে / Visible until ${eventDate} 12:00 AM`;
 }
 
 export interface UpdateInput {
