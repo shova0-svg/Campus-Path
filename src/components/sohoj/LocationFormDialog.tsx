@@ -1,13 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { MapPinPlus, Pencil } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { ResponsiveDialog, ResponsiveDialogFooter } from "@/components/shell/ResponsiveDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -178,165 +171,163 @@ export function LocationFormDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto rounded-3xl">
-        <DialogHeader className="text-left">
-          <DialogTitle className="flex items-center gap-2">
-            <span className="grid size-9 place-items-center rounded-xl bg-emerald-soft text-emerald">
-              {editing ? <Pencil className="size-5" /> : <MapPinPlus className="size-5" />}
-            </span>
-            {editing ? "Edit Room" : "Add New Room"}
-          </DialogTitle>
-          <DialogDescription>
-            Changes show in the app right away and stay saved on this device.
-          </DialogDescription>
-        </DialogHeader>
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={
+        <span className="flex items-center gap-2">
+          <span className="grid size-9 place-items-center rounded-xl bg-emerald-soft text-emerald">
+            {editing ? <Pencil className="size-5" /> : <MapPinPlus className="size-5" />}
+          </span>
+          {editing ? "Edit Room" : "Add New Room"}
+        </span>
+      }
+      description="Changes show in the app right away and stay saved on this device."
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label>Institute</Label>
+          <SimpleSelect
+            label="Institute"
+            value={instituteId}
+            onChange={changeInstitute}
+            options={groupInstitutes(INSTITUTES).flatMap((g) =>
+              g.items.map((i) => ({ value: i.id, label: i.name, group: g.label })),
+            )}
+          />
+        </div>
 
-        <form onSubmit={submit} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="room-name">Room / place name</Label>
+          <Input
+            id="room-name"
+            placeholder="e.g. Room 304 (Power Tech)"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="h-11 rounded-xl"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label>Institute</Label>
+            <Label>Category</Label>
             <SimpleSelect
-              label="Institute"
-              value={instituteId}
-              onChange={changeInstitute}
-              options={groupInstitutes(INSTITUTES).flatMap((g) =>
-                g.items.map((i) => ({ value: i.id, label: i.name, group: g.label })),
-              )}
+              label="Category"
+              value={category}
+              onChange={(v) => setCategory(v as Category)}
+              options={(Object.keys(CATEGORY_META) as Category[]).map((c) => ({
+                value: c,
+                label: CATEGORY_META[c].label,
+              }))}
             />
           </div>
-
           <div className="space-y-1.5">
-            <Label htmlFor="room-name">Room / place name</Label>
+            <Label>Floor</Label>
+            <SimpleSelect
+              label="Floor"
+              value={floor}
+              onChange={setFloor}
+              options={[0, 1, 2, 3, 4, 5].map((f) => ({
+                value: String(f),
+                label: floorLabel(f),
+              }))}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-[1fr_8rem] gap-3">
+          <div className="space-y-1.5">
+            <Label>Building</Label>
+            <SimpleSelect
+              label="Building"
+              value={buildingId}
+              onChange={setBuildingId}
+              options={buildings.map((b) => ({ value: b.id, label: b.name }))}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="walking-steps">Walking steps</Label>
             <Input
-              id="room-name"
-              placeholder="e.g. Room 304 (Power Tech)"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              id="walking-steps"
+              type="number"
+              min={1}
+              inputMode="numeric"
+              placeholder="Auto"
+              value={walkingSteps}
+              onChange={(e) => setWalkingSteps(e.target.value)}
               className="h-11 rounded-xl"
+              aria-invalid={!stepsValid}
             />
           </div>
+        </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label>Category</Label>
-              <SimpleSelect
-                label="Category"
-                value={category}
-                onChange={(v) => setCategory(v as Category)}
-                options={(Object.keys(CATEGORY_META) as Category[]).map((c) => ({
-                  value: c,
-                  label: CATEGORY_META[c].label,
-                }))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Floor</Label>
-              <SimpleSelect
-                label="Floor"
-                value={floor}
-                onChange={setFloor}
-                options={[0, 1, 2, 3, 4, 5].map((f) => ({
-                  value: String(f),
-                  label: floorLabel(f),
-                }))}
-              />
-            </div>
-          </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="landmark">Main landmark near the room</Label>
+          <Input
+            id="landmark"
+            placeholder="e.g. Blue water filter"
+            value={landmark}
+            onChange={(e) => setLandmark(e.target.value)}
+            className="h-11 rounded-xl"
+          />
+        </div>
 
-          <div className="grid grid-cols-[1fr_8rem] gap-3">
-            <div className="space-y-1.5">
-              <Label>Building</Label>
-              <SimpleSelect
-                label="Building"
-                value={buildingId}
-                onChange={setBuildingId}
-                options={buildings.map((b) => ({ value: b.id, label: b.name }))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="walking-steps">Walking steps</Label>
-              <Input
-                id="walking-steps"
-                type="number"
-                min={1}
-                inputMode="numeric"
-                placeholder="Auto"
-                value={walkingSteps}
-                onChange={(e) => setWalkingSteps(e.target.value)}
-                className="h-11 rounded-xl"
-                aria-invalid={!stepsValid}
-              />
-            </div>
-          </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="directions">Step-by-step landmark directions</Label>
+          <Textarea
+            id="directions"
+            placeholder={
+              "Walk straight past the Shaheed Minar\nTake the main stairs to the 3rd floor\nTurn left at the blue water filter — 2nd door on your right"
+            }
+            value={directions}
+            onChange={(e) => setDirections(e.target.value)}
+            className="min-h-28 rounded-xl"
+          />
+          <p className="text-xs text-muted-foreground">
+            One step per line. Leave empty to create steps automatically from the student's start
+            point.
+          </p>
+        </div>
 
+        <div className="grid grid-cols-3 gap-3">
           <div className="space-y-1.5">
-            <Label htmlFor="landmark">Main landmark near the room</Label>
-            <Input
-              id="landmark"
-              placeholder="e.g. Blue water filter"
-              value={landmark}
-              onChange={(e) => setLandmark(e.target.value)}
-              className="h-11 rounded-xl"
+            <Label>Turn</Label>
+            <SimpleSelect
+              label="Turn"
+              value={turn}
+              onChange={(v) => setTurn(v as Side)}
+              options={SIDES}
             />
           </div>
-
           <div className="space-y-1.5">
-            <Label htmlFor="directions">Step-by-step landmark directions</Label>
-            <Textarea
-              id="directions"
-              placeholder={
-                "Walk straight past the Shaheed Minar\nTake the main stairs to the 3rd floor\nTurn left at the blue water filter — 2nd door on your right"
-              }
-              value={directions}
-              onChange={(e) => setDirections(e.target.value)}
-              className="min-h-28 rounded-xl"
+            <Label>Door side</Label>
+            <SimpleSelect
+              label="Door side"
+              value={side}
+              onChange={(v) => setSide(v as Side)}
+              options={SIDES}
             />
-            <p className="text-xs text-muted-foreground">
-              One step per line. Leave empty to create steps automatically from the student's start
-              point.
-            </p>
           </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div className="space-y-1.5">
-              <Label>Turn</Label>
-              <SimpleSelect
-                label="Turn"
-                value={turn}
-                onChange={(v) => setTurn(v as Side)}
-                options={SIDES}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Door side</Label>
-              <SimpleSelect
-                label="Door side"
-                value={side}
-                onChange={(v) => setSide(v as Side)}
-                options={SIDES}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Door #</Label>
-              <SimpleSelect
-                label="Door number"
-                value={door}
-                onChange={setDoor}
-                options={[1, 2, 3, 4].map((d) => ({ value: String(d), label: String(d) }))}
-              />
-            </div>
+          <div className="space-y-1.5">
+            <Label>Door #</Label>
+            <SimpleSelect
+              label="Door number"
+              value={door}
+              onChange={setDoor}
+              options={[1, 2, 3, 4].map((d) => ({ value: String(d), label: String(d) }))}
+            />
           </div>
+        </div>
 
-          <DialogFooter className="gap-2 pt-2 sm:gap-2">
-            <Button type="button" variant="outline" size="xl" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="emerald" size="xl" disabled={!valid}>
-              {editing ? "Save changes" : "Add room"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <ResponsiveDialogFooter className="gap-2 pt-2 sm:gap-2">
+          <Button type="button" variant="outline" size="xl" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="emerald" size="xl" disabled={!valid}>
+            {editing ? "Save changes" : "Add room"}
+          </Button>
+        </ResponsiveDialogFooter>
+      </form>
+    </ResponsiveDialog>
   );
 }

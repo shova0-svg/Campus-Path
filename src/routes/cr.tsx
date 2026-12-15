@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { PageFrame } from "@/components/shell/PageFrame";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -223,8 +224,8 @@ function CrPage() {
 
   if (!isCr || !assignment) {
     return (
-      <div className="bg-desk min-h-dvh px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6">
-        <main className="mx-auto w-full max-w-md rounded-3xl border border-border bg-card p-8 text-center shadow-[var(--shadow-card)]">
+      <PageFrame>
+        <main className="w-full rounded-3xl border border-border bg-card p-8 text-center shadow-[var(--shadow-card)]">
           <p className="text-3xl">📋</p>
           <h1 className="mt-3 font-display text-xl font-semibold">আপনি CR নন</h1>
           <p className="mt-1 text-sm text-muted-foreground">You are not a CR for any class.</p>
@@ -234,7 +235,7 @@ function CrPage() {
             </Link>
           </Button>
         </main>
-      </div>
+      </PageFrame>
     );
   }
 
@@ -246,8 +247,8 @@ function CrPage() {
   );
 
   return (
-    <div className="bg-desk min-h-dvh px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6">
-      <main className="mx-auto w-full max-w-md space-y-4">
+    <PageFrame>
+      <main className="w-full space-y-4">
         <div className="flex items-center justify-between">
           <Button variant="ghost" size="sm" asChild className="-ml-2 text-muted-foreground">
             <Link to="/">
@@ -552,6 +553,6 @@ function CrPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </PageFrame>
   );
 }

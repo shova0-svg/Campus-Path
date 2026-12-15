@@ -3,19 +3,20 @@ import {
   Outlet,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
-import { AuthProvider } from "@/hooks/use-auth";
+import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { PreferencesProvider } from "@/hooks/use-preferences";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ErrorState } from "@/components/sohoj/ErrorState";
 import { FeedbackHost } from "@/components/sohoj/FeedbackDialog";
 import { PushSoundHost } from "@/components/sohoj/PushSoundHost";
-import { GlobalTabBar } from "@/components/sohoj/GlobalTabBar";
+import { AppShellProvider } from "@/components/shell/AppShellProvider";
 import { openFeedback } from "@/lib/feedback";
 
 import appCss from "../styles.css?url";
@@ -109,11 +110,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "icon", href: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
       { rel: "icon", href: "/icons/favicon-16.png", sizes: "16x16", type: "image/png" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      // Fonts are self-hosted so the app works offline and makes no third-party
+      // request. Only the two critical body weights are preloaded.
       {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Hind+Siliguri:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap",
+        rel: "preload",
+        href: "/fonts/inter-latin.woff2",
+        as: "font",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
+      },
+      {
+        rel: "preload",
+        href: "/fonts/noto-bangla-bengali.woff2",
+        as: "font",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
       },
     ],
   }),
@@ -150,8 +161,7 @@ function RootComponent() {
       <ErrorBoundary>
         <AuthProvider>
           <PreferencesProvider>
-            <Outlet />
-            <GlobalTabBar />
+            <ShellRouter />
           </PreferencesProvider>
         </AuthProvider>
       </ErrorBoundary>
@@ -166,5 +176,43 @@ function RootComponent() {
         className="!bottom-[calc(5.5rem+env(safe-area-inset-bottom))]"
       />
     </QueryClientProvider>
+  );
+}
+
+/**
+ * Decides whether the current route renders inside the app shell.
+ *
+ * The landing page and the auth screens are public and render outside the
+ * shell; everything signed-in runs inside it.
+ *
+ * `/` serves both audiences: the marketing landing page for signed-out
+ * visitors and the home dashboard for signed-in ones. It is therefore a
+ * public route only while nobody is signed in. Until the auth state is known
+ * we keep it public, so a signed-out visitor never sees a flash of the shell.
+ *
+ * This lives inside <AuthProvider> because it reads the auth state.
+ */
+function ShellRouter() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { user, loading: authLoading } = useAuth();
+
+  // The landing page and the auth screens are public and render outside the
+  // app shell; everything signed-in runs inside it.
+  //
+  // `/` serves both audiences: the marketing landing page for signed-out
+  // visitors and the home dashboard for signed-in ones. It is therefore a
+  // public route only while nobody is signed in. Until the auth state is
+  // known we keep it public, so a signed-out visitor never sees a flash of
+  // the shell.
+  const isPublicOnlyRoute = pathname === "/auth" || pathname === "/reset-password";
+  const isLanding = pathname === "/";
+  const isPublicRoute = isPublicOnlyRoute || (isLanding && (!user || authLoading));
+
+  return isPublicRoute ? (
+    <Outlet />
+  ) : (
+    <AppShellProvider>
+      <Outlet />
+    </AppShellProvider>
   );
 }

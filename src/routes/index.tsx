@@ -125,7 +125,7 @@ import { cn } from "@/lib/utils";
 import { openFeedback } from "@/lib/feedback";
 import { logEvent } from "@/lib/analytics";
 import { Onboarding, InstallHint } from "@/components/sohoj/Onboarding";
-import { OPEN_ADMIN_EVENT } from "@/components/sohoj/GlobalTabBar";
+import { OPEN_ADMIN_EVENT } from "@/lib/shell-events";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -583,8 +583,9 @@ function Index() {
           </ul>
         </aside>
 
-        {/* App frame */}
-        <main className="mx-auto min-h-dvh w-full max-w-md bg-background pb-[env(safe-area-inset-bottom)] md:my-6 md:max-w-3xl md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-float)] lg:mx-0 lg:my-0 lg:max-w-5xl lg:min-h-[calc(100dvh-5rem)] lg:rounded-[2rem]">
+        {/* App frame. The shell owns the navigation, so the content column is
+            free to use the full container width instead of a phone shape. */}
+        <main className="w-full max-w-md bg-background pb-[env(safe-area-inset-bottom)] md:max-w-3xl md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-float)] lg:max-w-5xl lg:rounded-[2rem]">
           <Onboarding />
 
           {/* Header */}

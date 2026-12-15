@@ -15,6 +15,7 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageFrame } from "@/components/shell/PageFrame";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
@@ -197,8 +198,8 @@ function ProductDetail() {
   const images = product.images.map(imageUrl);
 
   return (
-    <div className="bg-desk min-h-dvh px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6">
-      <main className="mx-auto w-full max-w-md space-y-4">
+    <PageFrame>
+      <main className="w-full space-y-4">
         <div className="flex items-center gap-2">
           <Link to="/shop" aria-label="Back to shop">
             <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
@@ -462,6 +463,6 @@ function ProductDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageFrame>
   );
 }

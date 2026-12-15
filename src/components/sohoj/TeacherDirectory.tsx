@@ -12,13 +12,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { ResponsiveDialog } from "@/components/shell/ResponsiveDialog";
 import { Input } from "@/components/ui/input";
 import {
   groupTeachers,
@@ -241,45 +235,46 @@ function TeacherCard({
             page: "teachers",
           })
         }
-        className="shrink-0 self-start rounded-lg p-1.5 text-muted-foreground/50 hover:bg-destructive/10 hover:text-destructive"
+        className="flex size-11 shrink-0 self-start items-center justify-center rounded-lg text-muted-foreground/50 hover:bg-destructive/10 hover:text-destructive"
       >
         <Flag className="size-3.5" />
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md rounded-3xl">
-          <DialogHeader className="text-left">
-            <DialogTitle>{teacher.name} · Classes / ক্লাস</DialogTitle>
-            <DialogDescription className="font-bangla">
-              সব রুটিন থেকে weekly schedule — {schedule?.classes.length ?? 0} ক্লাস
-            </DialogDescription>
-          </DialogHeader>
-          {schedule?.now && (
-            <p className="rounded-xl bg-emerald-soft px-3 py-2 text-xs font-bold text-emerald">
-              Now in room {schedule.now.room} / এখন {schedule.now.room} রুমে · {schedule.now.subject}
-            </p>
-          )}
-          {schedule?.next && !schedule.now && (
-            <p className="rounded-xl bg-primary-soft px-3 py-2 text-xs font-semibold text-primary">
-              Next class / পরের ক্লাস: {schedule.next.subject} · Room {schedule.next.room} ·{" "}
-              {format12(schedule.next.startMinute)}
-            </p>
-          )}
-          <ul className="max-h-72 space-y-1.5 overflow-y-auto">
-            {schedule?.classes.map((c, i) => (
-              <li key={i} className="rounded-xl bg-muted/60 px-2.5 py-2 text-[11px]">
-                <span className="font-semibold">{c.subject}</span>
-                <span className="ml-1.5 rounded-full bg-card px-1.5 text-[9px] text-muted-foreground">
-                  Sem {c.semester} · {c.acronym}
-                </span>
-                <span className="mt-0.5 block text-muted-foreground">
-                  {c.day} · P{c.period}
-                  {c.endPeriod > c.period ? `-${c.endPeriod}` : ""} · {c.time12} · Room {c.room}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </DialogContent>
-      </Dialog>
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={`${teacher.name} · Classes / ক্লাস`}
+        description={
+          <span className="font-bangla">
+            সব রুটিন থেকে weekly schedule — {schedule?.classes.length ?? 0} ক্লাস
+          </span>
+        }
+      >
+        {schedule?.now && (
+          <p className="rounded-xl bg-emerald-soft px-3 py-2 text-xs font-bold text-emerald">
+            Now in room {schedule.now.room} / এখন {schedule.now.room} রুমে · {schedule.now.subject}
+          </p>
+        )}
+        {schedule?.next && !schedule.now && (
+          <p className="rounded-xl bg-primary-soft px-3 py-2 text-xs font-semibold text-primary">
+            Next class / পরের ক্লাস: {schedule.next.subject} · Room {schedule.next.room} ·{" "}
+            {format12(schedule.next.startMinute)}
+          </p>
+        )}
+        <ul className="max-h-72 space-y-1.5 overflow-y-auto">
+          {schedule?.classes.map((c, i) => (
+            <li key={i} className="rounded-xl bg-muted/60 px-2.5 py-2 text-[11px]">
+              <span className="font-semibold">{c.subject}</span>
+              <span className="ml-1.5 rounded-full bg-card px-1.5 text-[9px] text-muted-foreground">
+                Sem {c.semester} · {c.acronym}
+              </span>
+              <span className="mt-0.5 block text-muted-foreground">
+                {c.day} · P{c.period}
+                {c.endPeriod > c.period ? `-${c.endPeriod}` : ""} · {c.time12} · Room {c.room}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </ResponsiveDialog>
     </li>
   );
 }

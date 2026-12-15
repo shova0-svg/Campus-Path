@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, AlertTriangle, ImagePlus, Loader2, Star, X } from "lucide-react";
 import { toast } from "sonner";
+import { PageFrame } from "@/components/shell/PageFrame";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -254,8 +255,8 @@ function NewProduct() {
   }
 
   return (
-    <div className="bg-desk min-h-dvh px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6">
-      <main className="mx-auto w-full max-w-md space-y-4">
+    <PageFrame>
+      <main className="w-full space-y-4">
         <div className="flex items-center gap-2">
           <Link to="/shop" aria-label="Back to shop">
             <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
@@ -472,6 +473,6 @@ function NewProduct() {
           </p>
         </section>
       </main>
-    </div>
+    </PageFrame>
   );
 }

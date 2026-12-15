@@ -18,7 +18,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ResponsiveSheet } from "@/components/shell/ResponsiveSheet";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -199,47 +199,49 @@ function ShopHome() {
   }
 
   return (
-    <div className="bg-desk min-h-dvh pb-[calc(7rem+env(safe-area-inset-bottom))]">
-      <div className="sticky top-0 z-30 border-b border-border bg-background/95 px-4 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
-        <div className="mx-auto flex max-w-md items-center gap-2">
-          <Link to="/" aria-label="Back to home">
-            <Button variant="ghost" size="icon" className="-ml-2">
-              <ArrowLeft />
-            </Button>
-          </Link>
-          <div className="relative min-w-0 flex-1">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search items / আইটেম খুঁজুন"
-              aria-label="Search shop items"
-              className="h-10 rounded-xl pl-9"
-            />
-          </div>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Filters and sort"
-            onClick={() => setFiltersOpen(true)}
-          >
-            <SlidersHorizontal />
-          </Button>
-        </div>
-        <div className="mx-auto mt-2 flex max-w-md gap-1 rounded-xl bg-muted p-1">
-          {SEGMENTS.map((s) => (
-            <Link
-              key={s.to}
-              to={s.to}
-              className="flex-1 rounded-lg py-1.5 text-center text-[10px] font-semibold text-muted-foreground hover:bg-card hover:text-primary"
-            >
-              {s.label}
+    <div className="bg-desk min-h-dvh pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+      <div className="sticky top-0 z-30 border-b border-border bg-background/95 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
+        <div className="shell-container">
+          <div className="flex items-center gap-2">
+            <Link to="/" aria-label="Back to home">
+              <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back to home">
+                <ArrowLeft />
+              </Button>
             </Link>
-          ))}
+            <div className="relative min-w-0 flex-1">
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search items / আইটেম খুঁজুন"
+                aria-label="Search shop items"
+                className="h-10 rounded-xl pl-9"
+              />
+            </div>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Filters and sort"
+              onClick={() => setFiltersOpen(true)}
+            >
+              <SlidersHorizontal />
+            </Button>
+          </div>
+          <div className="mt-2 flex gap-1 rounded-xl bg-muted p-1">
+            {SEGMENTS.map((s) => (
+              <Link
+                key={s.to}
+                to={s.to}
+                className="flex-1 rounded-lg py-1.5 text-center text-[10px] font-semibold text-muted-foreground hover:bg-card hover:text-primary"
+              >
+                {s.label}
+              </Link>
+            ))}
+          </div>
         </div>
       </div>
 
-      <main className="mx-auto w-full max-w-md space-y-4 px-4 pt-4">
+      <main className="shell-container space-y-4 pt-4">
         <section className="rounded-2xl bg-hero px-4 py-4 text-primary-foreground">
           <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald">
             <Store className="size-3.5" /> Campus Shop
@@ -355,98 +357,90 @@ function ShopHome() {
         <Plus className="size-6" />
       </Link>
 
-      <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
-        <DialogContent className="fixed bottom-0 left-0 top-auto w-full max-w-none translate-x-0 translate-y-0 rounded-t-3xl border-t bg-background p-5">
-          <DialogHeader>
-            <DialogTitle>Filters / ফিল্টার</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 pt-2">
-            <Select
-              value={condition}
-              onValueChange={(v) => setCondition(v as ShopCondition | "all")}
-            >
-              <SelectTrigger aria-label="Condition">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Any condition</SelectItem>
-                {SHOP_CONDITIONS.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={department} onValueChange={setDepartment}>
-              <SelectTrigger aria-label="Department">
-                <SelectValue placeholder="Department / বিভাগ" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All departments</SelectItem>
-                {DEPARTMENT_OPTIONS.map((d) => (
-                  <SelectItem key={d.key} value={d.english}>
-                    {d.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <div className="grid grid-cols-2 gap-2">
-              <Input
-                type="number"
-                min={0}
-                value={minPrice}
-                onChange={(e) => setMinPrice(e.target.value)}
-                aria-label="Minimum price"
-                placeholder="Min ৳"
-              />
-              <Input
-                type="number"
-                min={0}
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
-                aria-label="Maximum price"
-                placeholder="Max ৳"
-              />
-            </div>
-            <Select value={sort} onValueChange={(v) => setSort(v as ShopSort)}>
-              <SelectTrigger aria-label="Sort">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="newest">Newest / নতুন</SelectItem>
-                <SelectItem value="price_asc">Price low → high</SelectItem>
-                <SelectItem value="price_desc">Price high → low</SelectItem>
-              </SelectContent>
-            </Select>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => {
-                  setCategory("all");
-                  setCondition("all");
-                  setDepartment("");
-                  setMinPrice("");
-                  setMaxPrice("");
-                  setSort("newest");
-                }}
-              >
-                Reset
-              </Button>
-              <Button
-                variant="emerald"
-                className="flex-1"
-                onClick={() => {
-                  setFiltersOpen(false);
-                  void load(0);
-                }}
-              >
-                Apply / প্রয়োগ
-              </Button>
-            </div>
+      <ResponsiveSheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filters / ফিল্টার">
+        <div className="space-y-3 pt-2">
+          <Select value={condition} onValueChange={(v) => setCondition(v as ShopCondition | "all")}>
+            <SelectTrigger aria-label="Condition">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Any condition</SelectItem>
+              {SHOP_CONDITIONS.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={department} onValueChange={setDepartment}>
+            <SelectTrigger aria-label="Department">
+              <SelectValue placeholder="Department / বিভাগ" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">All departments</SelectItem>
+              {DEPARTMENT_OPTIONS.map((d) => (
+                <SelectItem key={d.key} value={d.english}>
+                  {d.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="grid grid-cols-2 gap-2">
+            <Input
+              type="number"
+              min={0}
+              value={minPrice}
+              onChange={(e) => setMinPrice(e.target.value)}
+              aria-label="Minimum price"
+              placeholder="Min ৳"
+            />
+            <Input
+              type="number"
+              min={0}
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              aria-label="Maximum price"
+              placeholder="Max ৳"
+            />
           </div>
-        </DialogContent>
-      </Dialog>
+          <Select value={sort} onValueChange={(v) => setSort(v as ShopSort)}>
+            <SelectTrigger aria-label="Sort">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">Newest / নতুন</SelectItem>
+              <SelectItem value="price_asc">Price low → high</SelectItem>
+              <SelectItem value="price_desc">Price high → low</SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => {
+                setCategory("all");
+                setCondition("all");
+                setDepartment("");
+                setMinPrice("");
+                setMaxPrice("");
+                setSort("newest");
+              }}
+            >
+              Reset
+            </Button>
+            <Button
+              variant="emerald"
+              className="flex-1"
+              onClick={() => {
+                setFiltersOpen(false);
+                void load(0);
+              }}
+            >
+              Apply / প্রয়োগ
+            </Button>
+          </div>
+        </div>
+      </ResponsiveSheet>
     </div>
   );
 }

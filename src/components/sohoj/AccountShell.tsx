@@ -1,9 +1,10 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { LanguageToggle } from "@/components/sohoj/LanguageToggle";
+import { PageFrame } from "@/components/shell/PageFrame";
 import { usePreferences } from "@/hooks/use-preferences";
 import { cn } from "@/lib/utils";
 
@@ -29,8 +30,8 @@ export function AccountShell({
   const { t } = usePreferences();
 
   return (
-    <div className="bg-desk min-h-dvh px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5">
-      <main className="mx-auto w-full max-w-md space-y-5 md:max-w-2xl">
+    <PageFrame>
+      <main className="w-full space-y-5">
         <header className="flex items-center gap-2">
           <Link to={backTo} aria-label={backLabel ?? t("backToAccount")}>
             <Button variant="ghost" size="sm" className="-ml-2 gap-1 text-muted-foreground">
@@ -50,7 +51,7 @@ export function AccountShell({
 
         {children}
       </main>
-    </div>
+    </PageFrame>
   );
 }
 
@@ -100,6 +101,10 @@ export function SwitchRow({
   onCheckedChange: (value: boolean) => void;
   disabled?: boolean;
 }) {
+  // The switch needs an accessible name. The visible label is a plain
+  // paragraph, so point the control at it by id rather than wrapping it in a
+  // <label>, which would change the layout.
+  const labelId = useId();
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
@@ -109,11 +114,18 @@ export function SwitchRow({
           </span>
         ) : null}
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{label}</p>
+          <p id={labelId} className="truncate text-sm font-medium">
+            {label}
+          </p>
           {hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
         </div>
       </div>
-      <Switch checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
+      <Switch
+        aria-labelledby={labelId}
+        checked={checked}
+        onCheckedChange={onCheckedChange}
+        disabled={disabled}
+      />
     </div>
   );
 }
