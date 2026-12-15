@@ -158,17 +158,30 @@ async function main() {
     for (const line of [...new Set(countdownLines)]) console.log(`  - ${line}`);
     console.log("");
 
-    // The countdown must not be static: the progress bar's value is recomputed
-    // on every tick, so it moves even when the minute text does not change.
+    // The countdown must not be static. The minute label is the reliable
+    // signal; the progress bar is a rounded percentage, so it can stay put
+    // near the end of a class even while the clock is running.
+    const readMinutes = () =>
+      page.evaluate(() => {
+        const text = document.body.innerText;
+        // The label is "Ends in 41 min" over an hour, "Ends in 4:38" under an
+        // hour, then "Ends in 53s" under a minute. Normalise all three.
+        const match = text.match(/Ends in (\d+):(\d+)/);
+        if (match) return Number(match[1]) * 60 + Number(match[2]);
+        const plain = text.match(/Ends in (\d+) min/);
+        if (plain) return Number(plain[1]) * 60;
+        const seconds = text.match(/Ends in (\d+)s/);
+        return seconds ? Number(seconds[1]) : null;
+      });
     const readProgress = () =>
       page.evaluate(() => {
         const bar = document.querySelector('[role="progressbar"]');
         const fill = bar?.querySelector("div");
         return fill?.style.width ? fill.style.width : null;
       });
+    const firstMinutes = await readMinutes();
     const firstProgress = await readProgress();
-    // The bar's width is a rounded percentage, so wait long enough for it to
-    // change by at least one step.
+    // Wait long enough for the minute label to tick over.
     await page.waitForTimeout(70_000);
     const second = await page.evaluate(() => document.body.innerText);
     const secondLines = second
@@ -176,13 +189,24 @@ async function main() {
       .filter((line) => /Ends in|Starts in|ক্লাস শেষ|শুরু হবে/i.test(line))
       .map((line) => line.trim());
     console.log(`after the wait: ${secondLines[0] ?? "(no countdown line)"}`);
+    const secondMinutes = await readMinutes();
     const secondProgress = await readProgress();
+    console.log(`minutes: ${firstMinutes} -> ${secondMinutes}`);
     console.log(`progress: ${firstProgress} -> ${secondProgress}`);
     check(
-      "the countdown recomputes by itself (the progress bar advances)",
-      typeof firstProgress === "string" &&
-        typeof secondProgress === "string" &&
-        parseFloat(secondProgress) > parseFloat(firstProgress),
+      "the countdown recomputes by itself (the remaining time ticks down)",
+      typeof firstMinutes === "number" &&
+        typeof secondMinutes === "number" &&
+        secondMinutes < firstMinutes,
+      `remaining ${firstMinutes}s -> ${secondMinutes}s`,
+    );
+    check(
+      "the progress bar never goes backwards",
+      // The bar only exists while a class is running, so it may be absent
+      // before the first class or after the last one.
+      typeof firstProgress !== "string" ||
+        typeof secondProgress !== "string" ||
+        parseFloat(secondProgress) >= parseFloat(firstProgress),
       `progress ${firstProgress} -> ${secondProgress}`,
     );
 
