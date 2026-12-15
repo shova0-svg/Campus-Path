@@ -33,6 +33,8 @@ if (!PASSWORD) {
 }
 const CLASS_DEPARTMENT = "Expiry Test Department";
 const OTHER_DEPARTMENT = "Other Test Department";
+/** The dedicated test institute created by class-update-seed.sql. */
+const TEST_INSTITUTE = "zz-test-expiry";
 
 let passed = 0;
 let failed = 0;
@@ -64,7 +66,7 @@ async function signIn(email) {
 async function readUpdates(token, department) {
   const query = new URLSearchParams({
     select: "title,event_date,expires_at",
-    institute_id: "eq.rpi",
+    institute_id: `eq.${TEST_INSTITUTE}`,
     department: `eq.${department}`,
     semester: "eq.6",
     shift: "eq.1",
@@ -84,9 +86,9 @@ const titles = (rows) => rows.map((r) => r.title).sort();
 async function main() {
   console.log("=== Task 1 live proof: expired class updates ===\n");
 
-  const studentToken = await signIn("exp_student@rptest.com");
-  const crToken = await signIn("exp_cr@rptest.com");
-  const otherToken = await signIn("exp_other@rptest.com");
+  const studentToken = await signIn("zz-test-expiry-student@example.test");
+  const crToken = await signIn("zz-test-expiry-cr@example.test");
+  const otherToken = await signIn("zz-test-expiry-other@example.test");
   console.log("signed in as student, CR and other-class student\n");
 
   // --- the student of the test class ------------------------------------

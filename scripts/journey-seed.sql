@@ -24,7 +24,7 @@ insert into auth.users (
   email_change_token_current, email_change, phone_change, reauthentication_token
 ) values (
   'aaaaaaaa-0000-4000-8000-000000000001',
-  'journey_seller@rptest.com',
+  'zz-test-journey-seller@example.test',
   '{"display_name":"journey_seller"}'::jsonb,
   'authenticated', 'authenticated', now(), now(),
   '00000000-0000-0000-0000-000000000000',
@@ -50,7 +50,7 @@ insert into auth.users (
   email_change_token_current, email_change, phone_change, reauthentication_token
 ) values (
   'aaaaaaaa-0000-4000-8000-000000000002',
-  'journey_buyer@rptest.com',
+  'zz-test-journey-buyer@example.test',
   '{"display_name":"journey_buyer"}'::jsonb,
   'authenticated', 'authenticated', now(), now(),
   '00000000-0000-0000-0000-000000000000',
@@ -75,11 +75,11 @@ insert into auth.identities (
 ) values
   (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000001',
    'aaaaaaaa-0000-4000-8000-000000000001',
-   '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","email":"journey_seller@rptest.com"}'::jsonb,
+   '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","email":"zz-test-journey-seller@example.test"}'::jsonb,
    'email', now(), now(), now()),
   (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000002',
    'aaaaaaaa-0000-4000-8000-000000000002',
-   '{"sub":"aaaaaaaa-0000-4000-8000-000000000002","email":"journey_buyer@rptest.com"}'::jsonb,
+   '{"sub":"aaaaaaaa-0000-4000-8000-000000000002","email":"zz-test-journey-buyer@example.test"}'::jsonb,
    'email', now(), now(), now())
 on conflict do nothing;
 
@@ -91,6 +91,27 @@ values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'journey_seller'),
   ('aaaaaaaa-0000-4000-8000-000000000002', 'journey_buyer')
 on conflict (id) do update set display_name = excluded.display_name;
+
+-- ------------------------------------------------------- test institute
+-- The journey listings must not sit in a real institute. This institute
+-- exists only for the test accounts and is removed again by the cleanup
+-- script, so a stray listing can never show up in a real student's shop.
+insert into public.institutes (id, name, division, is_government)
+values ('zz-test-journey', 'ZZ Test Institute', 'Rajshahi', false)
+on conflict (id) do update set name = excluded.name;
+
+-- The shop institute comes from the student's profile (see
+-- currentShopInstitute() in src/lib/shop-scope.ts), so both test accounts
+-- need a student profile pointing at the test institute.
+insert into public.student_profiles (user_id, institute_id, department, semester, shift)
+values
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'zz-test-journey', 'Computer Science & Technology', 1, 'Morning'),
+  ('aaaaaaaa-0000-4000-8000-000000000002', 'zz-test-journey', 'Computer Science & Technology', 1, 'Morning')
+on conflict (user_id) do update
+  set institute_id = excluded.institute_id,
+      department = excluded.department,
+      semester = excluded.semester,
+      shift = excluded.shift;
 
 -- ------------------------------------------------------------- app meta
 -- GoTrue reads the provider list from raw_app_meta_data.

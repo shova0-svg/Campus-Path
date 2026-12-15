@@ -10,6 +10,7 @@ import {
   QrCode,
   Search,
   ShieldCheck,
+  ShoppingBag,
   Trash2,
   UserRound,
   Users,
@@ -69,6 +70,7 @@ import { cn } from "@/lib/utils";
 import { NoticeAdmin } from "./NoticeAdmin";
 import { TeacherAccounts } from "./TeacherAccounts";
 import { CrAdmin } from "./CrAdmin";
+import { ShopAdmin } from "./ShopAdmin";
 import type { NoticesApi } from "@/hooks/use-notices";
 import { listFeedback, listUsageEvents, type FeedbackRow } from "@/lib/repo/feedback";
 import { aggregateUsage, type UsageEvent } from "@/lib/stats";
@@ -89,7 +91,8 @@ type Tab =
   | "notices"
   | "feedback"
   | "stats"
-  | "admins";
+  | "admins"
+  | "shop";
 
 interface Props {
   open: boolean;
@@ -209,6 +212,7 @@ export function AdminPanel({
     { id: "feedback", label: "Feedback", icon: MessageSquare },
     { id: "stats", label: "Stats", icon: BarChart3 },
     ...(isSuper ? [{ id: "admins" as Tab, label: "Admins", icon: Users }] : []),
+    ...(isSuper ? [{ id: "shop" as Tab, label: "Shop", icon: ShoppingBag }] : []),
   ];
 
   return (
@@ -559,6 +563,12 @@ export function AdminPanel({
               loading={noticesApi.loading}
               error={noticesApi.error}
             />
+          )}
+
+          {tab === "shop" && isSuper && (
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+              <ShopAdmin instituteId={institute.id} isSuper={isSuper} />
+            </div>
           )}
 
           {tab === "admins" && isSuper && (

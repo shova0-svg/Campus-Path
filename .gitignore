@@ -42,3 +42,6 @@ journey-shots/
 .tmp-check/
 .tmp-check-live/
 .env.local.dbpass
+
+# Local DB backups (may contain user rows; never committed)
+.backup/

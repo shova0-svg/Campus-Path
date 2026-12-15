@@ -21,7 +21,7 @@ try {
 const BASE = process.env.BASE_URL ?? "http://localhost:8080";
 const SHOTS = process.env.SHOT_DIR ?? "/tmp/routine-countdown-shots";
 const USER = {
-  email: process.env.ROUTINE_CHECK_EMAIL ?? "routinecheck@rptest.com",
+  email: process.env.ROUTINE_CHECK_EMAIL ?? "zz-test-routine-check@example.test",
   password: process.env.ROUTINE_CHECK_PASSWORD ?? "",
 };
 if (!USER.password) {
