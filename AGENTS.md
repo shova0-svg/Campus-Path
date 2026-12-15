@@ -499,6 +499,23 @@ Server / Edge secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_PUBLISHABL
 
 **Supabase:** `supabase link --project-ref trdefthkfdnchbgshgvk` → `supabase db push --remote --include-all --yes` (migrations in filename order) → `supabase functions deploy` for all five → `supabase secrets set` the names above → enable **pg_cron** + **pg_net** → run the seed script once → add institute admins.
 
+> **Always commit the migration files you push.** `db push` applies them to the database but does
+> not commit them to git. A migration that is applied but not committed leaves `main` out of sync
+> with the database, and the Supabase Preview check then fails with _"Remote migration versions
+> not found in local migrations directory"_ — even though production is healthy and `db push`
+> reports "Remote database is up to date". Commit `supabase/migrations/` in the same change that
+> pushes it, and check the branch agrees with the database:
+>
+> ```sh
+> diff <(git ls-tree --name-only origin/main supabase/migrations/ \
+>         | sed 's|.*/||;s/_.*//' | sort) \
+>      <(supabase db query --remote --read-only \
+>         "select version from supabase_migrations.schema_migrations order by version;" \
+>         --output csv | tail -n +2 | cut -d, -f1 | sort)
+> ```
+>
+> No output means the branch and the database agree.
+
 **After any app-shell change:** bump the cache name in `public/sw.js` (`const CACHE = "campus-path-v16"` → next). Currently **v16**.
 
 <!-- AGENT-SKILLS:BEGIN -->
