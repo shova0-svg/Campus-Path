@@ -40,4 +40,5 @@ supabase/backup-*.sql
 .journey-shots/
 journey-shots/
 .tmp-check/
+.tmp-check-live/
 .env.local.dbpass
