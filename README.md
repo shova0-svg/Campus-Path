@@ -83,6 +83,7 @@ cp .env.example .env
 
 - `parse-routine` — JWT + `institute_admins` check, 4MB limit, 10 req/min, strict JSON validation in pure `validate.ts`. Returns a friendly error when the AI key is missing.
 - `send-class-reminders` — called by pg_cron every 5 min; computes due reminders in pure `reminders.ts`, dedupes via `notification_log`, removes 404/410 subscriptions.
+- `campus-ai` — the in-app assistant. Prompt surface (tool schemas + `SYSTEM_RULES`) lives in pure `campus-ai/prompt.ts`; date words are resolved server-side in `campus-ai/date-intent.ts` so the model never computes dates. Client state is a pure reducer in `_shared/chat-turns.ts`.
 
 Deploy both in Lovable Cloud and set the secrets above. pg_cron + pg_net must be enabled; the cron command reads `app.settings.functions_url` and `app.settings.service_role_key` — set those via Lovable (never hardcode secrets in SQL). If extensions are unavailable, hit the function URL externally on a schedule with the service-role header.
 
