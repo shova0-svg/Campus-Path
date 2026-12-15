@@ -48,3 +48,6 @@ journey-shots/
 
 # Browser-journey screenshots (local evidence only; never committed)
 screenshots/
+
+# Phase A UI audit screenshots (local evidence only; never committed)
+ui-review/

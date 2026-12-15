@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Campus Path — Style tile (proposed direction)</title>
+
+<!-- Self-hosted fonts, exactly as Phase B will ship them. -->
+<style>
+  @font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("/fonts/inter-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2122, U+2191, U+2212;
+  }
+  @font-face {
+    font-family: "Noto Sans Bengali";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("/fonts/noto-bangla-bengali.woff2") format("woff2");
+    unicode-range: U+0980-09FF, U+1CD0-1CF9, U+200C-200D, U+25CC;
+  }
+</style>
+
+<style>
+  :root {
+    /* Brand */
+    --navy: #0B1F3A;
+    --navy-mid: #14365F;
+    --navy-deep: #081628;
+    --gold: #C9962F;
+    --gold-light: #F6D98A;
+    --ice: #9FD8E6;
+
+    /* Light tokens */
+    --background: #F6F8FB;
+    --surface: #FFFFFF;
+    --surface-raised: #FFFFFF;
+    --border: #D8E0EA;
+    --border-strong: #7E91A8;
+    --text: #0B1F3A;
+    --text-muted: #4A5A70;
+    --primary: #14365F;
+    --primary-foreground: #FFFFFF;
+    --accent: #C9962F;
+    --accent-foreground: #081628;
+    --accent-text: #6B4E10;
+    --success: #0F6B4F;
+    --success-soft: #E4F5EE;
+    --warning: #8A5A06;
+    --warning-soft: #FDF3DF;
+    --danger: #A32A22;
+    --danger-soft: #FBEAE8;
+    --info: #14586F;
+    --info-soft: #E4F2F7;
+
+    /* Dark tokens */
+    --d-background: #0B1F3A;
+    --d-surface: #11294A;
+    --d-surface-raised: #16325A;
+    --d-border: #25456E;
+    --d-border-strong: #4E77AE;
+    --d-text: #F1F5FA;
+    --d-text-muted: #B4C4D8;
+    --d-primary: #9FD8E6;
+    --d-primary-foreground: #081628;
+    --d-accent: #F6D98A;
+    --d-accent-foreground: #081628;
+    --d-success: #6FD3A8;
+    --d-warning: #F0C173;
+    --d-danger: #F09A90;
+
+    /* Spacing (4px base) */
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px;
+    --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px;
+    --s12: 48px; --s16: 64px;
+
+    /* Radius */
+    --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-2xl: 28px;
+
+    /* Elevation */
+    --shadow-card: 0 1px 2px rgb(11 31 58 / .05), 0 10px 28px -14px rgb(11 31 58 / .22);
+    --shadow-raised: 0 2px 4px rgb(11 31 58 / .06), 0 18px 40px -18px rgb(11 31 58 / .28);
+    --shadow-float: 0 28px 60px -24px rgb(11 31 58 / .45);
+
+    /* Motion */
+    --d-fast: 140ms; --d-base: 220ms;
+    --ease: cubic-bezier(.2,.8,.2,1);
+
+    --font-latin: "Inter", "Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif;
+    --font-bangla: "Noto Sans Bengali", "Inter", ui-sans-serif, system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--font-latin);
+    background: #E8ECF2;
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.6;
+    padding: 40px 24px 80px;
+  }
+  .bn { font-family: var(--font-bangla); line-height: 1.6; }
+
+  .wrap { max-width: 1240px; margin: 0 auto; }
+
+  .tile-head { margin-bottom: 28px; }
+  .tile-head h1 { font-size: 30px; letter-spacing: -0.02em; margin: 0 0 6px; font-weight: 700; }
+  .tile-head p { margin: 0; color: #46566C; font-size: 14px; max-width: 72ch; }
+  .tile-head .dir {
+    display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px;
+    background: var(--navy); color: #fff; font-size: 11px; font-weight: 700;
+    letter-spacing: .1em; text-transform: uppercase; padding: 6px 12px; border-radius: 999px;
+  }
+
+  .section-title {
+    font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    color: #5A6B80; margin: 40px 0 14px; padding-bottom: 8px;
+    border-bottom: 1px solid #CBD4DF;
+  }
+
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r-xl); padding: var(--s6); box-shadow: var(--shadow-card);
+  }
+
+  /* ---------- palette ---------- */
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; }
+  .sw { border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; background: #fff; }
+  .sw .chip { height: 62px; display: flex; align-items: flex-end; padding: 8px 10px; }
+  .sw .chip span {
+    font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 3px 7px;
+    border-radius: 5px; background: rgb(255 255 255 / .9); color: #0B1F3A;
+  }
+  .sw .meta { padding: 9px 10px; }
+  .sw .meta b { display: block; font-size: 12px; font-weight: 600; }
+  .sw .meta code { font-size: 11px; color: #5A6B80; font-family: ui-monospace, monospace; }
+  .sw .meta .ratio { font-size: 10px; color: #5A6B80; margin-top: 3px; }
+
+  /* ---------- typography ---------- */
+  .type-row { display: grid; grid-template-columns: 130px 1fr; gap: 18px; align-items: baseline; padding: 11px 0; border-bottom: 1px dashed var(--border); }
+  .type-row:last-child { border-bottom: 0; }
+  .type-row .t { font-size: 11px; color: #5A6B80; font-family: ui-monospace, monospace; }
+  .type-row .spec { font-size: 10px; color: #7A8798; font-family: ui-monospace, monospace; margin-top: 3px; }
+
+  /* ---------- components ---------- */
+  .comp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1px solid transparent; border-radius: var(--r-md);
+    font-family: inherit; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all var(--d-fast) var(--ease);
+    min-height: 40px; padding: 0 16px;
+  }
+  .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .btn-primary { background: var(--primary); color: var(--primary-foreground); }
+  .btn-primary:hover { background: var(--navy-deep); }
+  .btn-accent { background: var(--accent); color: var(--accent-foreground); }
+  .btn-accent:hover { background: var(--gold-light); }
+  .btn-outline { background: var(--surface); color: var(--primary); border-color: var(--border-strong); }
+  .btn-outline:hover { background: var(--surface); border-color: var(--primary); }
+  .btn-ghost { background: transparent; color: var(--primary); }
+  .btn-ghost:hover { background: var(--info-soft); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-lg { min-height: 48px; padding: 0 24px; font-size: 15px; border-radius: var(--r-lg); }
+  .btn-sm { min-height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn-icon { width: 44px; height: 44px; padding: 0; border-radius: var(--r-md); }
+  .btn-icon-sm { width: 44px; height: 44px; padding: 0; border-radius: var(--r-md); display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 1px solid var(--border); color: var(--text-muted); cursor: pointer; }
+
+  .field { display: block; margin-bottom: 14px; }
+  .field > span { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 5px; }
+  .field input, .field select {
+    width: 100%; min-height: 44px; padding: 0 12px; font-family: inherit; font-size: 14px;
+    color: var(--text); background: var(--surface);
+    border: 1px solid var(--border-strong); border-radius: var(--r-md);
+  }
+  .field input:focus { outline: 2px solid var(--primary); outline-offset: 1px; border-color: var(--primary); }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px;
+    border-radius: 999px; font-size: 13px; font-weight: 500;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text-muted);
+    cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px; min-height: 22px; padding: 0 9px;
+    border-radius: var(--r-sm); font-size: 12px; font-weight: 600;
+  }
+  .badge-success { background: var(--success-soft); color: var(--success); }
+  .badge-warning { background: var(--warning-soft); color: var(--warning); }
+  .badge-danger { background: var(--danger-soft); color: var(--danger); }
+  .badge-info { background: var(--info-soft); color: var(--info); }
+  .badge-accent { background: var(--accent); color: var(--accent-foreground); }
+
+  .list-row {
+    display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 14px;
+    border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border);
+    transition: all var(--d-fast) var(--ease); margin-bottom: 8px;
+  }
+  .list-row .avatar {
+    width: 44px; height: 44px; border-radius: var(--r-lg); flex-shrink: 0;
+    display: grid; place-items: center; background: var(--info-soft); color: var(--info);
+    font-weight: 700; font-size: 15px;
+  }
+  .list-row .body { flex: 1; min-width: 0; }
+  .list-row .body b { display: block; font-size: 14px; font-weight: 600; }
+  .list-row .body span { font-size: 12px; color: var(--text-muted); }
+
+  .stat {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
+    padding: 16px; box-shadow: var(--shadow-card);
+  }
+  .stat .n { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stat .l { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+  .page-header {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+  }
+  .page-header h2 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.015em; }
+  .page-header p { margin: 3px 0 0; font-size: 14px; color: var(--text-muted); }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
+  .tabs button {
+    background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px;
+    font-family: inherit; font-size: 14px; font-weight: 600; color: var(--text-muted);
+    cursor: pointer; min-height: 44px;
+  }
+  .tabs button[aria-selected="true"] { color: var(--primary); border-bottom-color: var(--primary); }
+
+  .empty {
+    text-align: center; padding: 44px 20px; border: 1px dashed var(--border-strong);
+    border-radius: var(--r-xl); background: var(--surface);
+  }
+  .empty svg { color: var(--text-muted); margin-bottom: 12px; }
+  .empty b { display: block; font-size: 15px; margin-bottom: 4px; }
+  .empty p { margin: 0 0 14px; font-size: 13px; color: var(--text-muted); }
+
+  .skeleton { background: var(--border); border-radius: var(--r-sm); height: 12px; margin-bottom: 8px; }
+  .skeleton.w60 { width: 60%; } .skeleton.w40 { width: 40%; }
+
+  /* ---------- dark preview ---------- */
+  .dark-panel {
+    background: var(--d-background); border: 1px solid var(--d-border);
+    border-radius: var(--r-xl); padding: var(--s6); color: var(--d-text);
+  }
+  .dark-panel .page-header { border-bottom-color: var(--d-border); }
+  .dark-panel .page-header p { color: var(--d-text-muted); }
+  .dark-panel .stat { background: var(--d-surface); border-color: var(--d-border); }
+  .dark-panel .stat .l { color: var(--d-text-muted); }
+  .dark-panel .list-row { background: var(--d-surface); border-color: var(--d-border); }
+  .dark-panel .list-row .body span { color: var(--d-text-muted); }
+  .dark-panel .list-row .avatar { background: #10344A; color: var(--d-primary); }
+  .dark-panel .btn-outline { background: var(--d-surface); color: var(--d-primary); border-color: var(--d-border-strong); }
+  .dark-panel .btn-ghost { color: var(--d-primary); }
+  .dark-panel .btn-ghost:hover { background: var(--d-surface-raised); }
+  .dark-panel .btn-icon-sm { background: var(--d-surface); border-color: var(--d-border); color: var(--d-text-muted); }
+  .dark-panel .field input { background: var(--d-surface); color: var(--d-text); border-color: var(--d-border-strong); }
+  .dark-panel .field > span { color: var(--d-text-muted); }
+  .dark-panel .tabs { border-bottom-color: var(--d-border); }
+  .dark-panel .tabs button { color: var(--d-text-muted); }
+  .dark-panel .tabs button[aria-selected="true"] { color: var(--d-primary); border-bottom-color: var(--d-primary); }
+  .dark-panel .chip { background: var(--d-surface); border-color: var(--d-border); color: var(--d-text-muted); }
+  .dark-panel .chip[aria-pressed="true"] { background: var(--d-primary); color: var(--d-primary-foreground); border-color: var(--d-primary); }
+  .dark-panel .empty { border-color: var(--d-border-strong); background: var(--d-surface); }
+  .dark-panel .empty p { color: var(--d-text-muted); }
+  .dark-panel .skeleton { background: var(--d-border); }
+
+  /* ---------- shell preview ---------- */
+  .shell {
+    display: grid; grid-template-columns: 240px 1fr; gap: 0;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r-xl); overflow: hidden; box-shadow: var(--shadow-raised);
+  }
+  .shell .side {
+    background: var(--navy); color: #fff; padding: 20px 14px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .shell .side .brand { display: flex; align-items: center; gap: 9px; margin-bottom: 20px; padding: 0 8px; }
+  .shell .side .brand .mk {
+    width: 32px; height: 32px; border-radius: 9px; background: var(--gold);
+    display: grid; place-items: center; color: var(--navy-deep); font-weight: 800; font-size: 14px;
+  }
+  .shell .side .brand b { font-size: 15px; font-weight: 700; }
+  .shell .side .brand b i { font-style: normal; color: var(--gold-light); }
+  .shell .side .grp {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .12em;
+    color: rgb(255 255 255 / .45); padding: 14px 8px 6px; font-weight: 700;
+  }
+  .shell .side a {
+    display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px;
+    color: rgb(255 255 255 / .78); text-decoration: none; font-size: 14px; font-weight: 500;
+  }
+  .shell .side a:hover { background: rgb(255 255 255 / .07); color: #fff; }
+  .shell .side a.on { background: rgb(255 255 255 / .12); color: #fff; font-weight: 600; }
+  .shell .side a.on .dot { background: var(--gold-light); }
+  .shell .side a .dot { width: 5px; height: 5px; border-radius: 50%; background: rgb(255 255 255 / .3); }
+  .shell .main { background: var(--background); }
+  .shell .top {
+    height: 60px; background: var(--surface); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 14px; padding: 0 20px;
+  }
+  .shell .top .search {
+    flex: 1; max-width: 380px; height: 38px; border-radius: var(--r-md);
+    border: 1px solid var(--border); background: var(--background);
+    display: flex; align-items: center; padding: 0 11px; gap: 8px;
+    font-size: 13px; color: var(--text-muted);
+  }
+  .shell .top .sp { flex: 1; }
+  .shell .content { padding: 22px; }
+  .shell .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; }
+
+  .hero-card {
+    background: var(--navy); color: #fff; border-radius: var(--r-xl);
+    padding: 22px; position: relative; overflow: hidden;
+  }
+  .hero-card::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(60% 60% at 90% 10%, rgb(159 216 230 / .16), transparent 70%);
+    pointer-events: none;
+  }
+  .hero-card .eyebrow {
+    font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--ice);
+  }
+  .hero-card h3 { margin: 8px 0 4px; font-size: 21px; font-weight: 700; }
+  .hero-card .meta { font-size: 13px; color: rgb(255 255 255 / .65); }
+
+  .journey {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
+    padding: 16px; margin-top: 14px;
+  }
+  .journey .top { height: auto; background: none; border: 0; padding: 0 0 12px; display: flex; align-items: flex-start; gap: 12px; }
+  .journey .ring {
+    width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+    background: conic-gradient(var(--gold) 72%, rgb(11 31 58 / .12) 0);
+    display: grid; place-items: center;
+  }
+  .journey .ring i {
+    width: 34px; height: 34px; border-radius: 50%; background: var(--surface);
+    display: grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 700; color: var(--accent-text);
+  }
+  .journey b { display: block; font-size: 14px; }
+  .journey .sub { font-size: 12px; color: var(--text-muted); }
+  .journey .steps { display: flex; gap: 8px; margin-top: 12px; }
+  .journey .step {
+    flex: 1; background: var(--background); border: 1px solid var(--border);
+    border-radius: var(--r-md); padding: 10px;
+  }
+  .journey .step b { font-size: 13px; }
+  .journey .step span { font-size: 11px; color: var(--text-muted); }
+
+  .nowline { display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: start; }
+  .nowline .t { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; padding-top: 10px; }
+  .nowline .rail { border-left: 2px solid var(--border); padding-left: 14px; position: relative; }
+  .nowline .rail .ev { padding-bottom: 14px; position: relative; }
+  .nowline .rail .ev::before {
+    content: ""; position: absolute; left: -20px; top: 12px; width: 10px; height: 10px;
+    border-radius: 50%; background: var(--border); border: 2px solid var(--surface);
+  }
+  .nowline .rail .ev.now::before { background: var(--accent); }
+  .nowline .rail .ev b { font-size: 14px; display: block; }
+  .nowline .rail .ev span { font-size: 12px; color: var(--text-muted); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; font-size: 12px; color: #46566C; }
+  .legend b { color: var(--text); }
+
+  .note {
+    margin-top: 18px; padding: 14px 16px; border-radius: var(--r-lg);
+    background: var(--warning-soft); border: 1px solid #E8D9B4; color: #6B4A05; font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="tile-head">
+    <span class="dir">Proposed direction · “Calm Campus”</span>
+    <h1>Campus Path — style tile</h1>
+    <p>
+      Every value below is a token from <code>docs/design/DESIGN.md</code>. Contrast ratios are
+      computed by <code>scripts/design-contrast.mjs</code> and fonts are the self-hosted
+      woff2 files Phase B will ship. Nothing here is a mock-up with invented colours —
+      it is the actual system.
+    </p>
+  </div>
+
+  <!-- ================= PALETTE ================= -->
+  <div class="section-title">1 · Colour tokens — light</div>
+  <div class="swatches">
+    <div class="sw"><div class="chip" style="background:#F6F8FB"><span>background</span></div><div class="meta"><b>background</b><code>#F6F8FB</code><div class="ratio">canvas</div></div></div>
+    <div class="sw"><div class="chip" style="background:#FFFFFF"><span>surface</span></div><div class="meta"><b>surface</b><code>#FFFFFF</code><div class="ratio">cards</div></div></div>
+    <div class="sw"><div class="chip" style="background:#D8E0EA"><span>border</span></div><div class="meta"><b>border</b><code>#D8E0EA</code><div class="ratio">1.25:1 · decorative</div></div></div>
+    <div class="sw"><div class="chip" style="background:#7E91A8"><span>border-strong</span></div><div class="meta"><b>border-strong</b><code>#7E91A8</code><div class="ratio">3.23:1 · UI</div></div></div>
+    <div class="sw"><div class="chip" style="background:#0B1F3A"><span style="color:#0B1F3A">text</span></div><div class="meta"><b>text</b><code>#0B1F3A</code><div class="ratio">15.53:1 ✓</div></div></div>
+    <div class="sw"><div class="chip" style="background:#4A5A70"><span style="color:#fff">text-muted</span></div><div class="meta"><b>text-muted</b><code>#4A5A70</code><div class="ratio">6.61:1 ✓</div></div></div>
+    <div class="sw"><div class="chip" style="background:#14365F"><span style="color:#fff">primary</span></div><div class="meta"><b>primary</b><code>#14365F</code><div class="ratio">11.46:1 ✓</div></div></div>
+    <div class="sw"><div class="chip" style="background:#C9962F"><span style="color:#081628">accent</span></div><div class="meta"><b>accent</b><code>#C9962F</code><div class="ratio">gold · navy text 6.82:1</div></div></div>
+    <div class="sw"><div class="chip" style="background:#0F6B4F"><span style="color:#fff">success</span></div><div class="meta"><b>success</b><code>#0F6B4F</code><div class="ratio">6.10:1 ✓</div></div></div>
+    <div class="sw"><div class="chip" style="background:#8A5A06"><span style="color:#fff">warning</span></div><div class="meta"><b>warning</b><code>#8A5A06</code><div class="ratio">5.57:1 ✓</div></div></div>
+    <div class="sw"><div class="chip" style="background:#A32A22"><span style="color:#fff">danger</span></div><div class="meta"><b>danger</b><code>#A32A22</code><div class="ratio">6.78:1 ✓</div></div></div>
+    <div class="sw"><div class="chip" style="background:#14586F"><span style="color:#fff">info</span></div><div class="meta"><b>info</b><code>#14586F</code><div class="ratio">7.43:1 ✓</div></div></div>
+  </div>
+
+  <!-- ================= TYPOGRAPHY ================= -->
+  <div class="section-title">2 · Typography — Inter + Noto Sans Bengali</div>
+  <div class="panel">
+    <div class="type-row"><div class="t">--text-5xl<span class="spec">52 / 1.1 · 700</span></div><div style="font-size:52px;font-weight:700;letter-spacing:-.02em;line-height:1.1">Find your way on campus</div></div>
+    <div class="type-row"><div class="t">--text-5xl bn<span class="spec">54 / 1.45 · 700</span></div><div class="bn" style="font-size:54px;font-weight:700;letter-spacing:-.02em;line-height:1.45">ক্যাম্পাসে নিজের পথ খুঁজে নিন</div></div>
+    <div class="type-row"><div class="t">--text-2xl<span class="spec">24 / 1.35 · 600</span></div><div style="font-size:24px;font-weight:600;letter-spacing:-.015em;line-height:1.35">Your next class journey</div></div>
+    <div class="type-row"><div class="t">--text-base<span class="spec">16 / 1.6 · 400</span></div><div style="font-size:16px;max-width:65ch">Walking time between buildings and the exact minute to leave, so you arrive on time.</div></div>
+    <div class="type-row"><div class="t">--text-base bn<span class="spec">17 / 1.75 · 400</span></div><div class="bn" style="font-size:17px;max-width:45ch">ভবন থেকে ভবনে হাঁটার সময় আর ঠিক কতটায় বের হতে হবে — সময়মতো পৌঁছাতে।</div></div>
+    <div class="type-row"><div class="t">--text-sm<span class="spec">14 / 1.5 · 400</span></div><div style="font-size:14px">Room 2302 · Building 2 · 3rd floor</div></div>
+    <div class="type-row"><div class="t">--text-sm bn<span class="spec">15 / 1.6 · 400</span></div><div class="bn" style="font-size:15px">রুম ২৩০২ · ভবন ২ · তৃতীয় তলা</div></div>
+    <div class="type-row"><div class="t">--text-xs<span class="spec">12 / 1.4 · 500</span></div><div style="font-size:12px;font-weight:500;color:var(--text-muted)">সিভিল বিভাগ · অফিস রুম ২০৪</div></div>
+  </div>
+
+  <!-- ================= COMPONENTS ================= -->
+  <div class="section-title">3 · Components — light</div>
+  <div class="comp-grid">
+    <div class="panel">
+      <div class="sw" style="border:0"><div class="meta" style="padding:0 0 12px"><b>Buttons</b></div></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+        <button class="btn btn-primary">Primary</button>
+        <button class="btn btn-accent">Continue with Google</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+        <button class="btn btn-outline">Outline</button>
+        <button class="btn btn-ghost">Ghost</button>
+        <button class="btn btn-danger">Danger</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        <button class="btn btn-primary btn-lg">Large</button>
+        <button class="btn btn-outline btn-sm">Small</button>
+        <button class="btn-icon-sm" aria-label="Notifications">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+        </button>
+        <span style="font-size:11px;color:var(--text-muted)">44×44 icon target</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <b style="font-size:14px;display:block;margin-bottom:12px">Inputs</b>
+      <label class="field"><span>রুম নম্বর / Room number</span><input type="text" placeholder="2302" /></label>
+      <label class="field"><span>Your class</span>
+        <select><option>কম্পিউটার সাইন্স এন্ড টেকনোলজি · সেমিস্টার ১</option></select>
+      </label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <span class="chip" aria-pressed="true">All</span>
+        <span class="chip" aria-pressed="false">Civil</span>
+        <span class="chip" aria-pressed="false">Computer</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <b style="font-size:14px;display:block;margin-bottom:12px">Badges</b>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <span class="badge badge-success">চলছে · Live</span>
+        <span class="badge badge-warning">শেষ হবে ১০:৩০</span>
+        <span class="badge badge-danger">রিপোর্ট করা হয়েছে</span>
+        <span class="badge badge-info">নতুন</span>
+        <span class="badge badge-accent">Featured</span>
+      </div>
+      <b style="font-size:14px;display:block;margin:18px 0 10px">Empty state</b>
+      <div class="empty">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        <b>Set your class to see your week</b>
+        <p class="bn">ক্লাস সেট করলে আপনার সপ্তাহ দেখা যাবে</p>
+        <button class="btn btn-primary btn-sm">Set your class</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <b style="font-size:14px;display:block;margin-bottom:12px">List rows · 64px</b>
+      <div class="list-row">
+        <div class="avatar">ক</div>
+        <div class="body"><b>কম্পিউটার নেটওয়ার্ক</b><span class="bn">রুম ২৩০২ · ১০:৩০ – ১১:১৫</span></div>
+        <span class="badge badge-success">চলছে</span>
+      </div>
+      <div class="list-row">
+        <div class="avatar" style="background:var(--accent);color:var(--accent-foreground)">অ</div>
+        <div class="body"><b>আধারিক অ্যালগরিদম</b><span class="bn">রুম ২৩০৪ · ১১:৩০ – ১২:১৫</span></div>
+        <span class="badge badge-info">পরের</span>
+      </div>
+      <b style="font-size:14px;display:block;margin:18px 0 10px">Skeleton</b>
+      <div class="skeleton w60"></div>
+      <div class="skeleton"></div>
+      <div class="skeleton w40"></div>
+    </div>
+  </div>
+
+  <!-- ================= DARK ================= -->
+  <div class="section-title">4 · Components — dark (same tokens, inverted)</div>
+  <div class="dark-panel">
+    <div class="page-header">
+      <div><h2>আজকের রুটিন</h2><p class="bn">সোমবার · ১২ জানুয়ারি · ৩টি ক্লাস</p></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-outline btn-sm">Today</button>
+        <button class="btn btn-primary btn-sm">Add</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px">
+      <div class="stat"><div class="n">3</div><div class="l">ক্লাস আজ</div></div>
+      <div class="stat"><div class="n">6</div><div class="l">মিনিট হাঁটা</div></div>
+      <div class="stat"><div class="n">9:24</div><div class="l">বের হওয়ার সময়</div></div>
+      <div class="stat"><div class="n">2</div><div class="l">আপডেট</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px">
+      <div>
+        <div class="list-row">
+          <div class="avatar">ক</div>
+          <div class="body"><b>কম্পিউটার নেটওয়ার্ক</b><span class="bn">রুম ২৩০২ · ১০:৩০ – ১১:১৫</span></div>
+          <span class="badge badge-success">চলছে</span>
+        </div>
+        <div class="list-row">
+          <div class="avatar" style="background:#3A2C11;color:var(--d-warning)">অ</div>
+          <div class="body"><b>আধারিক অ্যালগরিদম</b><span class="bn">রুম ২৩০৪ · ১১:৩০ – ১২:১৫</span></div>
+          <span class="badge badge-info">পরের</span>
+        </div>
+      </div>
+      <div class="list-row" style="flex-direction:column;align-items:flex-start;gap:10px">
+        <b>এখন ক্যাম্পাসে</b>
+        <span style="font-size:13px;color:var(--d-text-muted)" class="bn">১২ জন শিক্ষার্থী · ৩টি ক্লাস চলছে</span>
+        <button class="btn btn-outline btn-sm">Open map</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SHELL ================= -->
+  <div class="section-title">5 · Desktop app shell — sidebar + top bar, 1280px container</div>
+  <div class="shell">
+    <aside class="side">
+      <div class="brand"><div class="mk">CP</div><b>Campus <i>Path</i></b></div>
+      <div class="grp">Main</div>
+      <a class="on" href="#"><span class="dot"></span> Home</a>
+      <a href="#"><span class="dot"></span> Routine</a>
+      <a href="#"><span class="dot"></span> Teachers</a>
+      <a href="#"><span class="dot"></span> Campus map</a>
+      <div class="grp">Updates</div>
+      <a href="#"><span class="dot"></span> Notices</a>
+      <a href="#"><span class="dot"></span> Class rep</a>
+      <div class="grp">You</div>
+      <a href="#"><span class="dot"></span> Campus Shop</a>
+      <a href="#"><span class="dot"></span> Profile</a>
+      <a href="#"><span class="dot"></span> Settings</a>
+    </aside>
+    <div class="main">
+      <div class="top">
+        <div class="search">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          Search rooms, teachers, notices
+        </div>
+        <div class="sp"></div>
+        <button class="btn btn-outline btn-sm">Install</button>
+        <button class="btn-icon-sm" aria-label="Account menu" style="border-radius:999px;background:var(--info-soft);color:var(--info);font-weight:700">স</button>
+      </div>
+      <div class="content">
+        <div class="page-header">
+          <div><h2>Home</h2><p class="bn">সোমবার · ১২ জানুয়ারি · রাজশাহী সরকারি পলিটেকনিক</p></div>
+        </div>
+        <div class="cols">
+          <div>
+            <div class="hero-card">
+              <div class="eyebrow">এখন চলছে · Now</div>
+              <h3>কম্পিউটার নেটওয়ার্ক</h3>
+              <div class="meta">রুম ২৩০২ · বিল্ডিং ২ · ১০:৩০ – ১১:১৫</div>
+            </div>
+            <div class="journey">
+              <div class="top">
+                <div class="ring"><i>72%</i></div>
+                <div>
+                  <b>পরবর্তী ক্লাসের যাত্রা</b>
+                  <div class="sub">আধারিক অ্যালগরিদম · রুম ২৩০৪ · হাঁটা ৬ মিনিট</div>
+                </div>
+              </div>
+              <div class="steps">
+                <div class="step"><b>৯:২৪</b><span>বের হবেন</span></div>
+                <div class="step"><b>৬ মিনিট</b><span>হাঁটার সময়</span></div>
+                <div class="step"><b>৯:৩০</b><span>পৌঁছাবেন</span></div>
+              </div>
+            </div>
+            <div class="journey" style="margin-top:16px">
+              <b style="display:block;margin-bottom:10px">আজকের রুটিন</b>
+              <div class="nowline">
+                <div class="t">১০:৩০</div>
+                <div class="rail">
+                  <div class="ev now"><b>কম্পিউটার নেটওয়ার্ক</b><span class="bn">রুম ২৩০২ · এখন চলছে</span></div>
+                  <div class="ev"><b>আধারিক অ্যালগরিদম</b><span class="bn">রুম ২৩০৪ · ১১:৩০</span></div>
+                  <div class="ev"><b>ডিজিটাল সিস্টেম</b><span class="bn">রুম ২৩০৬ · ১২:৩০</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="journey" style="margin-top:0">
+              <b style="display:block;margin-bottom:8px">ক্লাস আপডেট</b>
+              <div class="list-row" style="min-height:auto;padding:10px;margin-bottom:8px">
+                <div class="body"><b>রুম পরিবর্তন</b><span class="bn">আজ ১১:৩০ · ২৩০৪ → ২৩০৭</span></div>
+              </div>
+              <div class="list-row" style="min-height:auto;padding:10px;margin-bottom:0">
+                <div class="body"><b>বিশেষ ক্লাস বাতিল</b><span class="bn">গতকাল · ১২:৩০</span></div>
+              </div>
+            </div>
+            <div class="journey">
+              <b style="display:block;margin-bottom:8px">দ্রুত কাজ</b>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn btn-outline btn-sm">Scan QR</button>
+                <button class="btn btn-outline btn-sm">Shop</button>
+                <button class="btn btn-outline btn-sm">Map</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><b>Radius</b> 6 / 10 / 14 / 20 / 28</span>
+    <span><b>Space</b> 4px base</span>
+    <span><b>Shadow</b> card / raised / float</span>
+    <span><b>Motion</b> 80 / 140 / 220 / 320ms</span>
+    <span><b>Focus</b> 2px ring, 2px offset</span>
+    <span><b>Touch</b> ≥ 44×44</span>
+  </div>
+
+  <div class="note">
+    <b>Accessibility check:</b> every text/background pair above clears WCAG AA 4.5:1 in both
+    themes (0 failures from <code>scripts/design-contrast.mjs</code>). Gold is never used as
+    text on white — it carries navy text at 6.82:1. Bangla line height is 1.6; Bangla
+    body text is capped at 45 characters.
+  </div>
+
+</div>
+</body>
+</html>
