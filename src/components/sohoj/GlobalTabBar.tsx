@@ -28,7 +28,7 @@ export function GlobalTabBar() {
     ? "shop"
     : pathname === "/cr"
       ? "cr"
-      : pathname === "/student"
+      : pathname === "/student" || pathname.startsWith("/settings")
         ? "profile"
         : "home";
 

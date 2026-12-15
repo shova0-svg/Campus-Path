@@ -1,5 +1,5 @@
 /* Campus Path service worker — offline-first app shell + data cache. */
-const CACHE = "campus-path-v17";
+const CACHE = "campus-path-v18";
 const CORE = [
   "/",
   "/auth",

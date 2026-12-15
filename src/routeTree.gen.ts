@@ -19,6 +19,11 @@ import { Route as ShopRouteImport } from './routes/shop'
 import { Route as StudentRouteImport } from './routes/student'
 import { Route as TeachersRouteImport } from './routes/teachers'
 import { Route as UpdatesRouteImport } from './routes/updates'
+import { Route as SettingsAboutRouteImport } from './routes/settings.about'
+import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
+import { Route as SettingsClassRouteImport } from './routes/settings.class'
+import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
+import { Route as SettingsProfileRouteImport } from './routes/settings.profile'
 import { Route as ShopIndexRouteImport } from './routes/shop.index'
 import { Route as ShopProductIdRouteImport } from './routes/shop.$productId'
 import { Route as ShopInboxRouteImport } from './routes/shop.inbox'
@@ -77,6 +82,31 @@ const UpdatesRoute = UpdatesRouteImport.update({
   path: '/updates',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsAboutRoute = SettingsAboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsAppearanceRoute = SettingsAppearanceRouteImport.update({
+  id: '/appearance',
+  path: '/appearance',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsClassRoute = SettingsClassRouteImport.update({
+  id: '/class',
+  path: '/class',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsNotificationsRoute = SettingsNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsProfileRoute = SettingsProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const ShopIndexRoute = ShopIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -119,11 +149,16 @@ export interface FileRoutesByFullPath {
   '/cr': typeof CrRoute
   '/reset-password': typeof ResetPasswordRoute
   '/right-now': typeof RightNowRoute
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/shop': typeof ShopRouteWithChildren
   '/student': typeof StudentRoute
   '/teachers': typeof TeachersRoute
   '/updates': typeof UpdatesRoute
+  '/settings/about': typeof SettingsAboutRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
+  '/settings/class': typeof SettingsClassRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/profile': typeof SettingsProfileRoute
   '/shop/$productId': typeof ShopProductIdRoute
   '/shop/inbox': typeof ShopInboxRoute
   '/shop/my': typeof ShopMyRoute
@@ -138,10 +173,15 @@ export interface FileRoutesByTo {
   '/cr': typeof CrRoute
   '/reset-password': typeof ResetPasswordRoute
   '/right-now': typeof RightNowRoute
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/student': typeof StudentRoute
   '/teachers': typeof TeachersRoute
   '/updates': typeof UpdatesRoute
+  '/settings/about': typeof SettingsAboutRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
+  '/settings/class': typeof SettingsClassRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/profile': typeof SettingsProfileRoute
   '/shop/$productId': typeof ShopProductIdRoute
   '/shop/inbox': typeof ShopInboxRoute
   '/shop/my': typeof ShopMyRoute
@@ -157,11 +197,16 @@ export interface FileRoutesById {
   '/cr': typeof CrRoute
   '/reset-password': typeof ResetPasswordRoute
   '/right-now': typeof RightNowRoute
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/shop': typeof ShopRouteWithChildren
   '/student': typeof StudentRoute
   '/teachers': typeof TeachersRoute
   '/updates': typeof UpdatesRoute
+  '/settings/about': typeof SettingsAboutRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
+  '/settings/class': typeof SettingsClassRoute
+  '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/profile': typeof SettingsProfileRoute
   '/shop/$productId': typeof ShopProductIdRoute
   '/shop/inbox': typeof ShopInboxRoute
   '/shop/my': typeof ShopMyRoute
@@ -183,6 +228,11 @@ export interface FileRouteTypes {
     | '/student'
     | '/teachers'
     | '/updates'
+    | '/settings/about'
+    | '/settings/appearance'
+    | '/settings/class'
+    | '/settings/notifications'
+    | '/settings/profile'
     | '/shop/$productId'
     | '/shop/inbox'
     | '/shop/my'
@@ -201,6 +251,11 @@ export interface FileRouteTypes {
     | '/student'
     | '/teachers'
     | '/updates'
+    | '/settings/about'
+    | '/settings/appearance'
+    | '/settings/class'
+    | '/settings/notifications'
+    | '/settings/profile'
     | '/shop/$productId'
     | '/shop/inbox'
     | '/shop/my'
@@ -220,6 +275,11 @@ export interface FileRouteTypes {
     | '/student'
     | '/teachers'
     | '/updates'
+    | '/settings/about'
+    | '/settings/appearance'
+    | '/settings/class'
+    | '/settings/notifications'
+    | '/settings/profile'
     | '/shop/$productId'
     | '/shop/inbox'
     | '/shop/my'
@@ -235,7 +295,7 @@ export interface RootRouteChildren {
   CrRoute: typeof CrRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RightNowRoute: typeof RightNowRoute
-  SettingsRoute: typeof SettingsRoute
+  SettingsRoute: typeof SettingsRouteWithChildren
   ShopRoute: typeof ShopRouteWithChildren
   StudentRoute: typeof StudentRoute
   TeachersRoute: typeof TeachersRoute
@@ -314,6 +374,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UpdatesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/about': {
+      id: '/settings/about'
+      path: '/about'
+      fullPath: '/settings/about'
+      preLoaderRoute: typeof SettingsAboutRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/appearance': {
+      id: '/settings/appearance'
+      path: '/appearance'
+      fullPath: '/settings/appearance'
+      preLoaderRoute: typeof SettingsAppearanceRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/class': {
+      id: '/settings/class'
+      path: '/class'
+      fullPath: '/settings/class'
+      preLoaderRoute: typeof SettingsClassRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/notifications': {
+      id: '/settings/notifications'
+      path: '/notifications'
+      fullPath: '/settings/notifications'
+      preLoaderRoute: typeof SettingsNotificationsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/profile': {
+      id: '/settings/profile'
+      path: '/profile'
+      fullPath: '/settings/profile'
+      preLoaderRoute: typeof SettingsProfileRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/shop/': {
       id: '/shop/'
       path: '/'
@@ -366,6 +461,26 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface SettingsRouteChildren {
+  SettingsAboutRoute: typeof SettingsAboutRoute
+  SettingsAppearanceRoute: typeof SettingsAppearanceRoute
+  SettingsClassRoute: typeof SettingsClassRoute
+  SettingsNotificationsRoute: typeof SettingsNotificationsRoute
+  SettingsProfileRoute: typeof SettingsProfileRoute
+}
+
+const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsAboutRoute: SettingsAboutRoute,
+  SettingsAppearanceRoute: SettingsAppearanceRoute,
+  SettingsClassRoute: SettingsClassRoute,
+  SettingsNotificationsRoute: SettingsNotificationsRoute,
+  SettingsProfileRoute: SettingsProfileRoute,
+}
+
+const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
+  SettingsRouteChildren,
+)
+
 interface ShopRouteChildren {
   ShopProductIdRoute: typeof ShopProductIdRoute
   ShopInboxRoute: typeof ShopInboxRoute
@@ -394,7 +509,7 @@ const rootRouteChildren: RootRouteChildren = {
   CrRoute: CrRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RightNowRoute: RightNowRoute,
-  SettingsRoute: SettingsRoute,
+  SettingsRoute: SettingsRouteWithChildren,
   ShopRoute: ShopRouteWithChildren,
   StudentRoute: StudentRoute,
   TeachersRoute: TeachersRoute,

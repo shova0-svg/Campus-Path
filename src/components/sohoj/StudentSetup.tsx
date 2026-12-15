@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
+import { usePreferences } from "@/hooks/use-preferences";
 import { INSTITUTES } from "@/lib/campus-data";
 import { DEPARTMENT_OPTIONS, departmentEnglish } from "@/lib/teachers";
 import { parseShift, parseStudent, STUDENT_KEY, type StudentProfile } from "@/lib/student";
@@ -22,6 +23,7 @@ interface Props {
 
 export function StudentSetup({ onLogin, onEnablePush }: Props) {
   const { user, displayName } = useAuth();
+  const { t } = usePreferences();
   const [name, setName] = useState(displayName ?? "");
   const [instituteId, setInstituteId] = useState(INSTITUTES[0]?.id ?? "rpi");
   const [department, setDepartment] = useState(DEPARTMENT_OPTIONS[1]?.english ?? "");
@@ -60,28 +62,29 @@ export function StudentSetup({ onLogin, onEnablePush }: Props) {
           <BookOpen className="size-6" />
         </span>
         <div className="min-w-0">
-          <h1 className="font-display text-lg font-semibold">Your class profile</h1>
+          <h1 className="font-display text-lg font-semibold">{t("classProfile")}</h1>
           <p className="truncate text-[11px] text-muted-foreground">
-            {user?.email ?? "Sign in first"} · {displayName ?? ""}
+            {user?.email ?? t("signInFirst")} · {displayName ?? ""}
           </p>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Ei information-er upor base kore tomake class reminder jay — shudhu tomar polytechnic-er
-        information dekha jay.
-      </p>
+      <p className="text-xs text-muted-foreground">{t("classProfileIntro")}</p>
 
       <div>
-        <label className="text-[11px] font-semibold text-muted-foreground">Name</label>
+        <label className="text-[11px] font-semibold text-muted-foreground">
+          {t("displayName")}
+        </label>
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="তোমার নাম"
+          placeholder={t("displayName")}
           className="mt-1 h-10 rounded-xl"
         />
       </div>
       <div>
-        <label className="text-[11px] font-semibold text-muted-foreground">Polytechnic</label>
+        <label className="text-[11px] font-semibold text-muted-foreground">
+          {t("polytechnic")}
+        </label>
         <Select value={instituteId} onValueChange={setInstituteId}>
           <SelectTrigger className="mt-1 h-10 rounded-xl" aria-label="Student institute">
             <SelectValue />
@@ -96,7 +99,7 @@ export function StudentSetup({ onLogin, onEnablePush }: Props) {
         </Select>
       </div>
       <div>
-        <label className="text-[11px] font-semibold text-muted-foreground">Department</label>
+        <label className="text-[11px] font-semibold text-muted-foreground">{t("department")}</label>
         <Select value={department} onValueChange={setDepartment}>
           <SelectTrigger className="mt-1 h-10 rounded-xl" aria-label="Student department">
             <SelectValue />
@@ -112,7 +115,7 @@ export function StudentSetup({ onLogin, onEnablePush }: Props) {
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="text-[11px] font-semibold text-muted-foreground">Semester</label>
+          <label className="text-[11px] font-semibold text-muted-foreground">{t("semester")}</label>
           <Select value={semester} onValueChange={setSemester}>
             <SelectTrigger className="mt-1 h-10 rounded-xl" aria-label="Student semester">
               <SelectValue />
@@ -127,15 +130,15 @@ export function StudentSetup({ onLogin, onEnablePush }: Props) {
           </Select>
         </div>
         <div>
-          <label className="text-[11px] font-semibold text-muted-foreground">Shift</label>
+          <label className="text-[11px] font-semibold text-muted-foreground">{t("shift")}</label>
           <Select value={shift} onValueChange={setShift}>
             <SelectTrigger className="mt-1 h-10 rounded-xl" aria-label="Student shift">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {[
-                { value: "1", label: "1st shift / ১ম শিফট" },
-                { value: "2", label: "2nd shift / ২য় শিফট" },
+                { value: "1", label: t("firstShift") },
+                { value: "2", label: t("secondShift") },
               ].map((option) => (
                 <SelectItem key={option.value} value={option.value}>
                   {option.label}
@@ -148,7 +151,7 @@ export function StudentSetup({ onLogin, onEnablePush }: Props) {
 
       <Button variant="emerald" className="w-full" onClick={save}>
         {saved ? <CheckCircle2 className="size-4" /> : null}
-        {saved ? "Update profile" : "Save profile"}
+        {saved ? t("updateProfile") : t("saveProfile")}
       </Button>
     </section>
   );

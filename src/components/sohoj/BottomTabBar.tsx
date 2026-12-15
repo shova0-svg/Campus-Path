@@ -1,23 +1,25 @@
 import { useEffect, useState } from "react";
 import { ClipboardCheck, House, MessageSquare, ShieldCheck, Store, UserRound } from "lucide-react";
+import { usePreferences } from "@/hooks/use-preferences";
+import type { TranslationKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type BottomTabId = "home" | "feedback" | "shop" | "cr" | "profile" | "admin";
 
 interface Tab {
   id: BottomTabId;
-  label: string;
-  ariaLabel: string;
+  labelKey: TranslationKey;
+  ariaLabelKey: TranslationKey;
   icon: typeof House;
 }
 
 const TABS: Tab[] = [
-  { id: "home", label: "Home", ariaLabel: "Home", icon: House },
-  { id: "feedback", label: "Feedback", ariaLabel: "Send feedback", icon: MessageSquare },
-  { id: "shop", label: "Shop", ariaLabel: "Campus Shop", icon: Store },
-  { id: "cr", label: "CR", ariaLabel: "CR section", icon: ClipboardCheck },
-  { id: "profile", label: "Profile", ariaLabel: "Account", icon: UserRound },
-  { id: "admin", label: "Admin", ariaLabel: "Open admin panel", icon: ShieldCheck },
+  { id: "home", labelKey: "navHome", ariaLabelKey: "navHome", icon: House },
+  { id: "feedback", labelKey: "navFeedback", ariaLabelKey: "sendFeedback", icon: MessageSquare },
+  { id: "shop", labelKey: "navShop", ariaLabelKey: "navShop", icon: Store },
+  { id: "cr", labelKey: "navCr", ariaLabelKey: "navCr", icon: ClipboardCheck },
+  { id: "profile", labelKey: "navProfile", ariaLabelKey: "account", icon: UserRound },
+  { id: "admin", labelKey: "navAdmin", ariaLabelKey: "navAdmin", icon: ShieldCheck },
 ];
 
 interface Props {
@@ -47,6 +49,7 @@ function useKeyboardOpen(): boolean {
 
 export function BottomTabBar({ active, isAdmin, isCr, onSelect }: Props) {
   const keyboardOpen = useKeyboardOpen();
+  const { t } = usePreferences();
   if (keyboardOpen) return null;
 
   const showCr = isCr || isAdmin;
@@ -68,7 +71,7 @@ export function BottomTabBar({ active, isAdmin, isCr, onSelect }: Props) {
               <li key={tab.id} className="min-w-0 flex-1">
                 <button
                   type="button"
-                  aria-label={tab.ariaLabel}
+                  aria-label={t(tab.ariaLabelKey)}
                   aria-current={selected ? "page" : undefined}
                   onClick={() => onSelect(tab.id)}
                   className={cn(
@@ -79,7 +82,7 @@ export function BottomTabBar({ active, isAdmin, isCr, onSelect }: Props) {
                   )}
                 >
                   <Icon className="size-[18px] shrink-0 sm:size-5" aria-hidden="true" />
-                  <span className="w-full truncate text-center">{tab.label}</span>
+                  <span className="w-full truncate text-center">{t(tab.labelKey)}</span>
                 </button>
               </li>
             );
