@@ -55,3 +55,7 @@ ui-review/
 
 # Graphify knowledge graph output (regenerate with /graphify)
 graphify-out/
+
+# Local agent session state (never committed)
+.puku-cli/
+
