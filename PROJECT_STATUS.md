@@ -165,6 +165,55 @@ SUPABASE_PROJECT_ID=trdefthkfdnchbgshgvk supabase db query --remote --read-only 
   "select count(*) from supabase_migrations.schema_migrations;"
 ```
 
+### The migration files must be committed too (2026-12-14)
+
+`supabase db push` applies migrations to the database but does **not** commit them to git. A
+migration that is applied but not committed leaves the repository out of sync with the database,
+and the **Supabase Preview** check fails with:
+
+> Remote migration versions not found in local migrations directory.
+
+The check compares the versions recorded in the preview branch's `schema_migrations` table
+against the files in `supabase/migrations/`. If the database knows about a version that has no
+matching file on the branch, the check fails — even though production is perfectly healthy and
+`supabase db push` reports _"Remote database is up to date."_
+
+This bit us with `20261128000001` and `20261128000002`: both were applied to the live database
+with `db push` but never committed, so `main` carried only 37 of the 39 migrations. The drift was
+latent for weeks — the check _passed_ on every commit until one changed a file the check cared
+about, then failed. Committing the two files fixed it immediately: the check went back to
+**success** and the preview branch status moved from `MIGRATIONS_FAILED` to `FUNCTIONS_DEPLOYED`.
+
+**Rule: never run `supabase db push` without committing the migration files in the same change.**
+After pushing a migration:
+
+```sh
+git add supabase/migrations/ && git commit -m "..."
+# verify the branch and the database agree
+diff <(git ls-tree --name-only origin/main supabase/migrations/ \
+        | sed 's|.*/||;s/_.*//' | sort) \
+     <(supabase db query --remote --read-only \
+        "select version from supabase_migrations.schema_migrations order by version;" \
+        --output csv | tail -n +2 | cut -d, -f1 | sort)
+```
+
+### Reading the Supabase Preview check
+
+The check's own logs are readable through the Management API and name the exact failing step:
+
+```sh
+TOKEN=$(security find-generic-password -s "Supabase CLI" -a "supabase" -w)
+curl -s "https://api.supabase.com/v1/projects/trdefthkfdnchbgshgvk/actions/<run_id>/logs" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+A healthy run ends with `INFO All migrations are up to date.`
+
+**Note:** the preview branch for `main` is the _default_ branch, so it can be neither reset nor
+deleted through the API (_"Cannot reset a default branch"_), and creating new branches needs the
+Pro plan (_"Branching is supported only on the Pro plan or above"_). The drift therefore has to be
+fixed from the repository side — by committing the missing migration files.
+
 > **Note on CLI access:** `supabase db query --remote` connects as `supabase_read_only_user`, which has
 > **`rolbypassrls = true`**. SQL executed that way **bypasses RLS entirely**, so RLS-dependent
 > assertions made through the CLI are meaningless. `set local role` is refused
