@@ -119,7 +119,6 @@ function labels(iso: string) {
     weekdayEn: WEEKDAYS_EN[weekday]!,
     weekdayBn: WEEKDAYS_BN[weekday]!,
     labelEn: `${WEEKDAYS_EN[weekday]}, ${d.getUTCDate()} ${MONTHS_EN[month]} ${d.getUTCFullYear()}`,
-    labelBn: `${WEEKDAYS_BN[weekday]} internally`,
   };
 }
 

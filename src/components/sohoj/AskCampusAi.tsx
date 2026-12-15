@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Bot,
@@ -9,6 +9,7 @@ import {
   Square,
   ThumbsDown,
   ThumbsUp,
+  WifiOff,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,32 +18,58 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
 import { useConnectivity } from "@/hooks/use-connectivity";
-import { submitFeedback } from "@/lib/repo/feedback";
+import { submitAiFeedback } from "@/lib/repo/feedback";
 import { supabase } from "@/integrations/supabase/client";
 import { safeDeepLink } from "../../../supabase/functions/campus-ai/shared";
 import {
   completedPairs,
   normalizeMessages,
 } from "../../../supabase/functions/_shared/chat-history";
-import { chatErrorMessage, codeFromHttp, type ChatErrorCode } from "@/lib/chat-errors";
-
-type ChatLine = {
-  role: "user" | "assistant";
-  content: string;
-  status?: "pending" | "sent" | "failed" | "cancelled" | "timeout" | undefined;
-  errorCode?: ChatErrorCode | undefined;
-  requestId?: string | undefined;
-  sources?: { screen: string; lastUpdated: string | null }[] | undefined;
-  deepLink?: string | undefined;
-  mode?: "campus" | "general" | "mixed" | undefined;
-  vote?: "up" | "down" | undefined;
-};
+import {
+  chatReducer,
+  initialChatState,
+  isRetryable,
+  type ChatErrorCode,
+  type ChatMode,
+  type Source,
+  type Turn,
+} from "../../../supabase/functions/_shared/chat-turns";
+import { chatErrorMessage, codeFromHttp, isWorthRetrying } from "@/lib/chat-errors";
 
 const SUGGESTIONS = ["আজকের রুটিন কী?", "কালের ক্লাস আপডেট?", "নোটিশ দেখাও", "শপে কী আছে?"];
 const API_URL = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
 const ANON_KEY = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
 const AI_ENABLED = import.meta.env["VITE_AI_ENABLED"] !== "false";
 const CLIENT_TIMEOUT_MS = 35000; // longer than the server's 18s per-provider budget
+const SLOW_AFTER_MS = 8000;
+const MAX_INPUT = 1000;
+/** Only surface the character counter once it is about to matter. */
+const COUNTER_AT = 800;
+
+let turnSeq = 0;
+const newTurnId = () => `t${++turnSeq}`;
+
+const MODE_LABEL: Record<ChatMode, string> = {
+  campus: "Campus data / ক্যাম্পাস ডেটা",
+  general: "General AI / সাধারণ AI",
+  mixed: "Campus + General / দুটোই",
+};
+
+const GREETING =
+  "আমি ক্যাম্পাস পাথ অ্যাসিস্ট্যান্ট। রুটিন, ক্লাস আপডেট, শিক্ষক, রুম, নোটিশ বা শপ — যেকোনো বিষয়ে জিজ্ঞাসা করুন। " +
+  "/ I'm Campus Path Assistant. Ask me about your routine, class updates, teachers, rooms, notices or the shop.";
+
+/** Source dates arrive as ISO strings; render them the way the rest of the app speaks. */
+function formatSourceDate(value: string | null): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat("bn-BD", { dateStyle: "medium" }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
 
 function renderInline(text: string): ReactNode[] {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, i) => {
@@ -100,86 +127,131 @@ function renderSafe(text: string): ReactNode[] {
   return nodes;
 }
 
+/** The single "waiting" affordance. Used instead of a second indicator on the user turn. */
+function Thinking({ slow }: { slow: boolean }) {
+  return (
+    <div className="flex justify-start" role="status">
+      <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2">
+        <Bot className="size-3.5 shrink-0 text-emerald" />
+        <span className="text-[11px] text-muted-foreground">
+          {slow ? "একটু সময় লাগছে… / Taking a little longer…" : "চিন্তা করছি… / Thinking…"}
+        </span>
+        <span className="flex gap-1" aria-hidden="true">
+          <span className="size-1 animate-pulse rounded-full bg-muted-foreground" />
+          <span className="size-1 animate-pulse rounded-full bg-muted-foreground [animation-delay:150ms]" />
+          <span className="size-1 animate-pulse rounded-full bg-muted-foreground [animation-delay:300ms]" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function AskCampusAi({ instituteId }: { instituteId: string }) {
   const { user } = useAuth();
   const { online } = useConnectivity();
   const [open, setOpen] = useState(false);
-  const [lines, setLines] = useState<ChatLine[]>([]);
+  const [state, dispatch] = useReducer(chatReducer, initialChatState);
   const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [reporting, setReporting] = useState<number | null>(null);
+  const [slow, setSlow] = useState(false);
+  const [reporting, setReporting] = useState<string | null>(null);
   const [reportText, setReportText] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   const timerRef = useRef<number | null>(null);
+  const slowTimerRef = useRef<number | null>(null);
+  const logRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  // Whether the transcript should keep following new messages. Reading back through
+  // history sets this false so an incoming answer does not yank the view to the bottom.
+  const stickRef = useRef(true);
+  // Why the in-flight request was aborted — the catch block needs this to pick the
+  // right terminal status instead of leaving the turn pending forever.
+  const abortReasonRef = useRef<ChatErrorCode | null>(null);
+  // `busy` comes from the reducer, so it is still false for every caller that runs
+  // before React re-renders. A double-tap on Send submits twice in one tick and both
+  // calls saw `busy === false`, sending two requests and charging two questions.
+  // This ref flips synchronously, so the second call is refused immediately.
+  const flyingRef = useRef(false);
 
-  // Only completed user/assistant pairs go back to the server.
-  const completedHistory = useMemo(() => normalizeMessages(completedPairs(lines), 8), [lines]);
+  const { turns, busy, notice, epoch } = state;
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [lines, busy]);
+    if (stickRef.current) endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [turns, busy]);
+
   useEffect(
     () => () => {
       abortRef.current?.abort();
       if (timerRef.current) window.clearTimeout(timerRef.current);
+      if (slowTimerRef.current) window.clearTimeout(slowTimerRef.current);
     },
     [],
   );
 
   if (!AI_ENABLED || !user) return null;
 
-  function failTurn(index: number, code: ChatErrorCode, requestId?: string) {
-    setLines((prev) =>
-      prev.map((line, i) =>
-        i === index
-          ? {
-              ...line,
-              status:
-                code === "cancelled" ? "cancelled" : code === "timeout" ? "timeout" : "failed",
-              errorCode: code,
-              requestId,
-            }
-          : line,
-      ),
-    );
+  function stopRequest() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    timerRef.current = null;
+    if (slowTimerRef.current) window.clearTimeout(slowTimerRef.current);
+    slowTimerRef.current = null;
+    setSlow(false);
   }
 
-  async function ask(question: string, retryIndex?: number) {
+  /** A new question always re-pins the view to the bottom, even after scrolling up. */
+  function followNewMessages() {
+    stickRef.current = true;
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }
+
+  function onLogScroll() {
+    const el = logRef.current;
+    if (!el) return;
+    stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  }
+
+  async function ask(question: string, retryTurnId?: string) {
     const text = question.trim();
-    if (!text || busy) return;
-    if (!online) {
-      setNotice(chatErrorMessage("offline"));
-      return;
-    }
-    setNotice("");
+    if (!text || busy || flyingRef.current) return;
+    // Offline is already explained by the banner below the transcript. Announcing it
+    // again here just printed the same sentence twice.
+    if (!online) return;
+
+    const turnId = newTurnId();
+    const startEpoch = epoch;
+    if (retryTurnId) dispatch({ type: "retry", id: turnId, turnId: retryTurnId });
+    else dispatch({ type: "submit", id: turnId, content: text });
+    followNewMessages();
+
+    // History is built from the turns preceding this one. `completedPairs` skips any
+    // user turn that is not `sent`, so a retried (failed) turn and its stale answer are
+    // both excluded while later completed pairs survive.
+    const history = normalizeMessages(completedPairs(turns), 8).map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+    const messages = [...history, { role: "user", content: text }];
+
     setInput("");
-    let base = [...lines];
-    let index: number;
-    if (retryIndex != null) {
-      base = base.filter((_, i) => i !== retryIndex && i !== retryIndex + 1);
-      index = Math.min(retryIndex, base.length);
-    } else {
-      index = base.length;
-    }
-    const nextLine: ChatLine = { role: "user", content: text, status: "pending" };
-    const next = [...base.slice(0, index), nextLine, ...base.slice(index)];
-    setLines(next);
-    setBusy(true);
+    abortReasonRef.current = null;
     const controller = new AbortController();
     abortRef.current = controller;
     timerRef.current = window.setTimeout(() => {
+      abortReasonRef.current = "timeout";
       controller.abort();
-      failTurn(index, "timeout");
-      setNotice(chatErrorMessage("timeout"));
     }, CLIENT_TIMEOUT_MS);
+    // A silent 35s wait reads as a hang. Say so before the student gives up and closes.
+    slowTimerRef.current = window.setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+
+    // Set immediately before `try` so the `finally` below always releases it — setting
+    // it any earlier would wedge the dialog if anything above threw.
+    flyingRef.current = true;
 
     try {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token || !API_URL || !ANON_KEY) throw new Error("configuration");
-      const messages = [...completedHistory, { role: "user", content: text }];
       const response = await fetch(`${API_URL}/functions/v1/campus-ai`, {
         method: "POST",
         signal: controller.signal,
@@ -194,85 +266,151 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
       if (!response.ok) {
         const code = codeFromHttp(response.status, payload?.error?.code);
         const requestId = String(payload?.error?.request_id ?? "").slice(0, 8);
-        failTurn(index, code, requestId);
-        setNotice(chatErrorMessage(code, requestId));
+        // The failure is rendered on the turn itself, so no separate notice: two copies
+        // of the same sentence, one red banner apart, only adds noise.
+        dispatch({ type: "fail", epoch: startEpoch, turnId, code, requestId });
         return;
       }
       const answer = String(payload.answer ?? "").trim();
       if (!answer) {
         const requestId = String(payload.requestId ?? "").slice(0, 8);
-        failTurn(index, "busy", requestId);
-        setNotice(chatErrorMessage("busy", requestId));
+        dispatch({ type: "fail", epoch: startEpoch, turnId, code: "busy", requestId });
         return;
       }
-      setLines((prev) => {
-        const copy = [...prev];
-        const at = copy.findIndex(
-          (l, i) => i >= index && l.role === "user" && l.content === text && l.status === "pending",
-        );
-        const target = at >= 0 ? at : index;
-        copy[target] = { ...copy[target], status: "sent" } as ChatLine;
-        copy.splice(target + 1, 0, {
-          role: "assistant",
-          content: answer,
-          ...(Array.isArray(payload.sources) ? { sources: payload.sources } : {}),
-          ...(safeDeepLink(payload.deepLink) ? { deepLink: safeDeepLink(payload.deepLink) } : {}),
-          ...(["campus", "general", "mixed"].includes(payload.mode) ? { mode: payload.mode } : {}),
-        });
-        return copy;
+      const mode = ["campus", "general", "mixed"].includes(payload.mode)
+        ? (payload.mode as ChatMode)
+        : undefined;
+      const suggestions = Array.isArray(payload.suggestions)
+        ? (payload.suggestions as unknown[]).map((s) => String(s)).slice(0, 3)
+        : undefined;
+      dispatch({
+        type: "succeed",
+        epoch: startEpoch,
+        turnId,
+        answerId: newTurnId(),
+        answer,
+        requestId: String(payload.requestId ?? "").slice(0, 8),
+        sources: Array.isArray(payload.sources) ? (payload.sources as Source[]) : undefined,
+        deepLink: safeDeepLink(payload.deepLink),
+        mode,
+        suggestions,
       });
     } catch (error) {
       if ((error as Error).name === "AbortError") {
-        if (timerRef.current) window.clearTimeout(timerRef.current);
+        // A user cancel already dispatched `cancel`; a timeout still needs a terminal
+        // status, and an unmount abort needs nothing at all.
+        const code = abortReasonRef.current;
+        if (code) dispatch({ type: "fail", epoch: startEpoch, turnId, code });
         return;
       }
       const code: ChatErrorCode = online ? "generic" : "offline";
-      failTurn(index, code);
-      setNotice(chatErrorMessage(code));
-      setInput(text); // keep typed text for retry
+      dispatch({ type: "fail", epoch: startEpoch, turnId, code });
+      // The question is NOT put back in the input: it is still on screen as the failed
+      // turn with its own Retry button, and the field stays draftable while a request is
+      // in flight — restoring it here overwrote whatever the student typed during the wait.
     } finally {
-      abortRef.current = null;
+      flyingRef.current = false;
+      if (abortRef.current === controller) abortRef.current = null;
       if (timerRef.current) window.clearTimeout(timerRef.current);
-      setBusy(false);
+      timerRef.current = null;
+      if (slowTimerRef.current) window.clearTimeout(slowTimerRef.current);
+      slowTimerRef.current = null;
+      abortReasonRef.current = null;
+      setSlow(false);
     }
   }
 
   function cancel() {
-    abortRef.current?.abort();
-    setBusy(false);
-    setNotice(chatErrorMessage("cancelled"));
+    const pending = turns.find((t) => t.role === "user" && t.status === "pending");
+    stopRequest();
+    if (pending) dispatch({ type: "cancel", turnId: pending.id });
   }
 
-  async function sendFeedback(at: number, vote: "up" | "down", message = "") {
-    setLines((prev) => prev.map((l, i) => (i === at ? { ...l, vote } : l)));
+  function clearChat() {
+    stopRequest();
+    dispatch({ type: "clear" });
+    setReporting(null);
+    followNewMessages();
+  }
+
+  async function sendFeedback(turn: Turn, vote: "up" | "down") {
+    // Tapping the thumb the student already chose is a no-op. The row is unique per
+    // answer anyway, so re-sending would only burn a request to write the same value.
+    if (turn.vote === vote) return;
     try {
-      await submitFeedback(user?.id ?? null, instituteId, {
-        rating: vote === "up" ? 5 : 1,
-        category: vote === "up" ? "idea" : "bug",
-        message: message || `Campus AI answer ${vote === "up" ? "helpful" : "not helpful"}`,
-        page: "campus-ai",
+      await submitAiFeedback(user?.id ?? "", instituteId, {
+        answerId: turn.id,
+        vote,
+        reported: false,
+        reason: "",
+        question: turn.question ?? "",
+        answer: turn.content,
+        requestId: turn.requestId ?? "",
       });
+      // Dispatched only after the write succeeded. Painting the thumb first showed a
+      // confirmed vote that did not exist whenever the insert failed.
+      dispatch({ type: "vote", turnId: turn.id, vote });
       toast.success("মতামত পাঠানো হয়েছে / Feedback sent");
     } catch {
-      toast.error("মতামত পাঠানো যায় ni / Could not send feedback");
+      toast.error("মতামত পাঠানো যায়নি / Could not send feedback");
     }
   }
+
+  /** A report keeps the student's own words and survives a failed send. */
+  async function sendReport(turn: Turn, reason: string) {
+    try {
+      await submitAiFeedback(user?.id ?? "", instituteId, {
+        answerId: turn.id,
+        // Null leaves any existing vote alone — reporting must not clear the thumb.
+        vote: null,
+        reported: true,
+        reason: reason.trim(),
+        question: turn.question ?? "",
+        answer: turn.content,
+        requestId: turn.requestId ?? "",
+      });
+      dispatch({ type: "report", turnId: turn.id, reason: reason.trim() });
+      setReporting(null);
+      setReportText("");
+      toast.success("রিপোর্ট পাঠানো হয়েছে / Report sent");
+    } catch {
+      // The box stays open with the text intact so a retry does not mean retyping.
+      toast.error("রিপোর্ট পাঠানো যায়নি / Could not send report");
+    }
+  }
+
+  const lastAnswer = [...turns].reverse().find((t) => t.role === "assistant");
+  const followUps = lastAnswer?.suggestions ?? [];
+  const showCounter = input.length >= COUNTER_AT;
+  // `hidden` rather than `sr-only`: behind the modal overlay the launcher showed through
+  // as a second, apparently-live control on desktop. It has nothing to do while the
+  // dialog is open, and Radix already hides the rest of the page from the a11y tree.
+  const launcherClass = `fixed bottom-[calc(6.6rem+env(safe-area-inset-bottom))] right-4 z-30 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-xs font-bold text-primary-foreground shadow-[var(--shadow-float)] transition-transform active:scale-95 aria-disabled:opacity-60${
+    open ? " hidden" : ""
+  }`;
 
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        disabled={!online}
-        aria-label="Ask Campus AI"
+        aria-disabled={!online}
+        aria-label={online ? "Ask Campus AI" : "Ask Campus AI — offline, tap to see why"}
         title={online ? "Ask Campus AI" : "Offline — AI unavailable"}
-        className="fixed bottom-[calc(6.6rem+env(safe-area-inset-bottom))] right-4 z-30 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-xs font-bold text-primary-foreground shadow-[var(--shadow-float)] transition-transform active:scale-95 disabled:opacity-50"
+        className={launcherClass}
       >
         {online ? <Sparkles className="size-4" /> : <Bot className="size-4" />} Ask AI
       </button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="fixed bottom-0 left-0 top-auto flex h-[80dvh] max-h-[80dvh] max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-3xl border-t p-0 [&>button]:hidden">
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          // Closing mid-request would strand the answer in a dialog the user cannot see.
+          if (!next && busy) return;
+          setOpen(next);
+        }}
+      >
+        <DialogContent className="fixed bottom-0 left-0 top-auto flex h-[80dvh] max-h-[80dvh] max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-3xl border-t p-0 sm:bottom-6 sm:left-1/2 sm:right-auto sm:h-[min(34rem,80dvh)] sm:w-[26rem] sm:-translate-x-1/2 sm:translate-y-0 sm:rounded-3xl sm:border [&>button]:hidden">
           <DialogHeader className="flex-row items-center justify-between border-b border-border px-4 py-3 text-left">
             <DialogTitle className="flex items-center gap-2 text-sm">
               <Sparkles className="size-4 text-emerald" /> Ask Campus AI / ক্যাম্পাস এআই
@@ -282,10 +420,8 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
                 variant="ghost"
                 size="icon"
                 aria-label="Clear chat"
-                onClick={() => {
-                  setLines([]);
-                  setNotice("");
-                }}
+                disabled={turns.length === 0 && !notice}
+                onClick={clearChat}
               >
                 <RotateCcw />
               </Button>
@@ -293,6 +429,7 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
                 variant="ghost"
                 size="icon"
                 aria-label="Close chat"
+                disabled={busy}
                 onClick={() => setOpen(false)}
               >
                 <X />
@@ -300,62 +437,87 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
             </div>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+          <div
+            ref={logRef}
+            onScroll={onLogScroll}
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions text"
+            aria-label="Conversation"
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
+          >
             <p className="rounded-xl bg-primary-soft p-2.5 text-[10px] text-primary">
               Campus answers come from Campus Path data. General answers can be wrong — verify
-              important things. / ক্যাম্পাসের উত্তর Campus Path ডাটা থেকে আসে। সাধারণ উত্তরে ভুল থাকতে
-              পারে, গুরুত্বপূর্ণ তথ্য যাচাই করুন।
+              important things. / ক্যাম্পাসের উত্তর Campus Path ডাটা থেকে আসে। সাধারণ উত্তরে ভুল
+              থাকতে পারে, গুরুত্বপূর্ণ তথ্য যাচাই করুন।
             </p>
-            {lines.length === 0 && (
-              <div className="flex flex-wrap gap-2">
-                {SUGGESTIONS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => void ask(s)}
-                    className="rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground hover:border-emerald hover:text-emerald"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
+            {turns.length === 0 && (
+              <>
+                <div className="flex justify-start">
+                  <div className="max-w-[88%] rounded-2xl border border-border bg-card px-3 py-2 text-xs leading-relaxed">
+                    {GREETING}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      disabled={busy || !online}
+                      onClick={() => void ask(s)}
+                      className="rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground hover:border-emerald hover:text-emerald disabled:opacity-50"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
-            {lines.map((line, i) => (
+            {turns.map((turn) => (
               <div
-                key={i}
-                className={`flex ${line.role === "user" ? "justify-end" : "justify-start"}`}
+                key={turn.id}
+                className={`flex flex-col gap-1 ${
+                  turn.role === "user" ? "items-end" : "items-start"
+                }`}
               >
                 <div
-                  className={`max-w-[88%] rounded-2xl px-3 py-2 text-xs ${line.role === "user" ? "bg-primary text-primary-foreground" : "border border-border bg-card"}`}
+                  className={`max-w-[88%] rounded-2xl px-3 py-2 text-xs ${
+                    turn.role === "user"
+                      ? "bg-primary text-primary-foreground"
+                      : "border border-border bg-card"
+                  }`}
                 >
-                  {line.role === "assistant" ? (
+                  {turn.role === "assistant" ? (
                     <>
-                      {line.mode && (
+                      {turn.mode && (
                         <span className="mb-1 inline-block rounded-full bg-primary-soft px-2 py-0.5 text-[9px] font-bold text-primary">
-                          {line.mode === "campus"
-                            ? "Campus data / ক্যাম্পাস ডেটা"
-                            : line.mode === "general"
-                              ? "General AI / সাধারণ AI"
-                              : "Campus + General / দুটোই"}
+                          {MODE_LABEL[turn.mode]}
                         </span>
                       )}
-                      <div className="space-y-1 leading-relaxed">{renderSafe(line.content)}</div>
-                      {line.sources && line.sources.length > 0 && (
+                      {/* break-words: a long room code or URL must wrap, not push the
+                          bubble past the dialog edge. */}
+                      <div className="space-y-1 break-words leading-relaxed">
+                        {renderSafe(turn.content)}
+                      </div>
+                      {turn.sources && turn.sources.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1">
-                          {line.sources.map((s, j) => (
-                            <span
-                              key={j}
-                              className="rounded-full bg-muted px-2 py-0.5 text-[9px] text-muted-foreground"
-                            >
-                              {s.screen}
-                              {s.lastUpdated ? ` · ${s.lastUpdated.slice(0, 10)}` : ""}
-                            </span>
-                          ))}
+                          {turn.sources.map((s, j) => {
+                            const date = formatSourceDate(s.lastUpdated);
+                            return (
+                              <span
+                                key={j}
+                                className="rounded-full bg-muted px-2 py-0.5 text-[9px] text-muted-foreground"
+                              >
+                                {s.screen}
+                                {date ? ` · ${date}` : ""}
+                              </span>
+                            );
+                          })}
                         </div>
                       )}
-                      {line.deepLink && (
+                      {turn.deepLink && (
                         <Link
-                          to={line.deepLink as never}
+                          to={turn.deepLink as never}
                           className="mt-2 inline-block text-[10px] font-bold text-primary underline"
                         >
                           Open in Campus Path / অ্যাপে খুলুন →
@@ -365,108 +527,148 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
                         <button
                           type="button"
                           aria-label="Helpful answer"
-                          onClick={() => void sendFeedback(i, "up")}
+                          aria-pressed={turn.vote === "up"}
+                          onClick={() => void sendFeedback(turn, "up")}
                         >
                           <ThumbsUp
-                            className={`size-3.5 ${line.vote === "up" ? "text-emerald" : "text-muted-foreground"}`}
+                            className={`size-3.5 ${turn.vote === "up" ? "text-emerald" : "text-muted-foreground"}`}
                           />
                         </button>
                         <button
                           type="button"
                           aria-label="Not helpful"
-                          onClick={() => void sendFeedback(i, "down")}
+                          aria-pressed={turn.vote === "down"}
+                          onClick={() => void sendFeedback(turn, "down")}
                         >
                           <ThumbsDown
-                            className={`size-3.5 ${line.vote === "down" ? "text-destructive" : "text-muted-foreground"}`}
+                            className={`size-3.5 ${turn.vote === "down" ? "text-destructive" : "text-muted-foreground"}`}
                           />
                         </button>
                         <button
                           type="button"
+                          aria-label="Copy answer"
                           className="flex items-center gap-1 text-[9px] text-muted-foreground underline"
-                          onClick={() =>
+                          onClick={() => {
+                            // Without a catch this rejects unhandled on insecure origins
+                            // and in WebViews that deny clipboard access.
                             void navigator.clipboard
-                              ?.writeText(line.content)
+                              ?.writeText(turn.content)
                               .then(() => toast.success("Copied / কপি হয়েছে"))
-                          }
+                              .catch(() => toast.error("কপি করা যায়নি / Could not copy"));
+                          }}
                         >
                           <Copy className="size-3" /> Copy
                         </button>
                         <button
                           type="button"
-                          className="text-[9px] text-muted-foreground underline"
+                          aria-label="Report this answer"
+                          className={`text-[9px] underline ${
+                            turn.reported ? "text-destructive" : "text-muted-foreground"
+                          }`}
                           onClick={() => {
-                            setReporting(i);
-                            setReportText("");
+                            // Opening a second report must not wipe the first one's text.
+                            if (reporting !== turn.id) setReportText(turn.reportReason ?? "");
+                            setReporting(turn.id);
                           }}
                         >
-                          Report / জানান
+                          {turn.reported ? "Reported ✓ / জানানো হয়েছে" : "Report / জানান"}
                         </button>
                       </div>
-                      {reporting === i && (
+                      {reporting === turn.id && (
                         <div className="mt-2 space-y-1">
                           <textarea
                             value={reportText}
                             onChange={(e) => setReportText(e.target.value)}
                             rows={2}
+                            maxLength={1000}
                             aria-label="Report reason"
                             placeholder="কী ভুল ছিল?"
                             className="w-full rounded-lg border border-input bg-background p-2 text-[11px]"
                           />
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              void sendFeedback(i, "down", reportText || "Wrong answer");
-                              setReporting(null);
-                            }}
-                          >
-                            Send / পাঠান
-                          </Button>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              aria-label="Send report"
+                              onClick={() => void sendReport(turn, reportText)}
+                            >
+                              Send / পাঠান
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label="Cancel report"
+                              onClick={() => {
+                                setReporting(null);
+                                setReportText("");
+                              }}
+                            >
+                              Cancel / বাতিল
+                            </Button>
+                          </div>
                         </div>
                       )}
                     </>
                   ) : (
-                    <>
-                      <p className="whitespace-pre-wrap">{line.content}</p>
-                      {line.status === "pending" && (
-                        <span className="mt-1 block text-[9px] opacity-75">…</span>
-                      )}
-                      {line.status && line.status !== "sent" && line.status !== "pending" && (
-                        <div className="mt-2 space-y-1 border-t border-primary-foreground/20 pt-2">
-                          <p className="text-[10px] text-destructive">
-                            {chatErrorMessage(line.errorCode ?? "generic", line.requestId)}
-                          </p>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void ask(line.content, i)}
-                            className="flex items-center gap-1 text-[10px] font-bold underline"
-                          >
-                            <RotateCcw className="size-3" /> Retry / আবার চেষ্টা
-                          </button>
-                        </div>
-                      )}
-                    </>
+                    <p className="whitespace-pre-wrap break-words">{turn.content}</p>
                   )}
                 </div>
+
+                {/* The failure sits OUTSIDE the bubble on purpose: inside it the text was
+                    destructive-red on the primary navy, about 2.1:1 — unreadable. */}
+                {turn.role === "user" && isRetryable(turn.status) && (
+                  <div className="flex max-w-[88%] flex-col items-end gap-1">
+                    <p className="text-right text-[10px] text-destructive">
+                      {chatErrorMessage(turn.errorCode ?? "generic", turn.requestId)}
+                    </p>
+                    {isWorthRetrying(turn.errorCode) ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void ask(turn.content, turn.id)}
+                        className="flex items-center gap-1 text-[10px] font-bold text-primary underline disabled:opacity-50"
+                      >
+                        <RotateCcw className="size-3" /> Retry / আবার চেষ্টা
+                      </button>
+                    ) : (
+                      turn.errorCode === "unauthenticated" && (
+                        <Link to="/auth" className="text-[10px] font-bold text-primary underline">
+                          Sign in again / আবার লগইন করুন →
+                        </Link>
+                      )
+                    )}
+                  </div>
+                )}
               </div>
             ))}
-            {busy && (
-              <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                <Bot className="size-4 animate-pulse" /> চিন্তা করছি… / Thinking…
-              </p>
-            )}
+            {busy && <Thinking slow={slow} />}
             {notice && <p className="text-[11px] text-destructive">{notice}</p>}
             {!online && (
-              <p className="rounded-xl bg-muted p-2 text-[11px] text-muted-foreground">
+              <p className="flex items-center gap-2 rounded-xl bg-muted p-2 text-[11px] text-muted-foreground">
+                <WifiOff className="size-3.5 shrink-0" />
                 {chatErrorMessage("offline")}
               </p>
+            )}
+            {!busy && followUps.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {followUps.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    disabled={!online}
+                    onClick={() => void ask(s)}
+                    className="rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground hover:border-emerald hover:text-emerald disabled:opacity-50"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
             )}
             <div ref={endRef} />
           </div>
 
           <form
-            className="flex items-center gap-2 border-t border-border p-3"
+            className="flex items-end gap-2 border-t border-border p-3"
             onSubmit={(e) => {
               e.preventDefault();
               void ask(input);
@@ -475,32 +677,32 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
             <div className="min-w-0 flex-1">
               <Input
                 value={input}
-                onChange={(e) => setInput(e.target.value.slice(0, 1000))}
-                maxLength={1000}
-                disabled={!online || busy}
+                onChange={(e) => setInput(e.target.value.slice(0, MAX_INPUT))}
+                maxLength={MAX_INPUT}
+                autoFocus
+                // Only offline disables it. While a request is in flight the student can
+                // still draft the next question — the Send button is what waits.
+                disabled={!online}
                 placeholder="প্রশ্ন লিখুন / Ask a question…"
                 aria-label="AI question"
                 className="h-11 w-full rounded-xl"
               />
-              <p className="mt-0.5 text-right text-[9px] text-muted-foreground">
-                {input.length}/1000
-              </p>
+              {showCounter && (
+                <p className="mt-0.5 text-right text-[9px] text-muted-foreground">
+                  {input.length}/{MAX_INPUT}
+                </p>
+              )}
             </div>
             {busy ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="Cancel"
-                onClick={cancel}
-              >
-                <Square />
+              <Button type="button" variant="outline" aria-label="Cancel" onClick={cancel}>
+                <Square /> Cancel
               </Button>
             ) : (
               <Button
                 type="submit"
                 size="icon"
                 aria-label="Send"
+                className="size-11 shrink-0 rounded-xl"
                 disabled={!online || !input.trim()}
               >
                 <Send />
