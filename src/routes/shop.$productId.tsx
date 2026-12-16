@@ -199,13 +199,14 @@ function ProductDetail() {
 
   return (
     <PageFrame>
-      <main className="w-full space-y-4">
+      <div className="w-full space-y-4">
         <div className="flex items-center gap-2">
-          <Link to="/shop" aria-label="Back to shop">
-            <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
+          <Button variant="ghost" size="sm" asChild className="-ml-2 text-muted-foreground">
+            <Link to="/shop">
               <ArrowLeft /> <span className="hidden sm:inline">Back to shop</span>
-            </Button>
-          </Link>
+              <span className="sr-only sm:hidden">Back to shop</span>
+            </Link>
+          </Button>
           <Button
             variant="ghost"
             size="icon"
@@ -225,132 +226,140 @@ function ProductDetail() {
           </Button>
         </div>
 
-        <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-card)]">
-          {images.length > 0 ? (
-            <>
-              <div className="relative aspect-square bg-muted">
-                <button
-                  type="button"
-                  aria-label="Zoom image"
-                  onClick={() => setZoom(true)}
-                  className="block size-full"
-                >
-                  <ShopImage
-                    src={images[slide] ?? images[0] ?? ""}
-                    alt={product.title}
-                    className="absolute inset-0"
-                  />
-                  <ZoomIn className="absolute right-2 top-2 size-5 text-foreground/70" />
-                </button>
-                <span className="absolute bottom-2 right-2 rounded-full bg-card/90 px-2 py-0.5 text-[10px] font-semibold backdrop-blur">
-                  {slide + 1}/{images.length}
-                </span>
-              </div>
-              {images.length > 1 && (
-                <div className="flex items-center justify-between gap-2 p-3">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setSlide((s) => (s - 1 + images.length) % images.length)}
+        {/* Two columns on a laptop and wider: gallery left, sticky info right
+            (DESIGN.md §11.6). On a phone they stack, gallery first. */}
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+          <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-card)]">
+            {images.length > 0 ? (
+              <>
+                <div className="relative aspect-square bg-muted">
+                  <button
+                    type="button"
+                    aria-label="Zoom image"
+                    onClick={() => setZoom(true)}
+                    className="block size-full"
                   >
-                    ← Prev
-                  </Button>
-                  <div className="flex gap-1">
-                    {images.map((src, i) => (
-                      <button
-                        key={src}
-                        type="button"
-                        aria-label={`Image ${i + 1}`}
-                        onClick={() => setSlide(i)}
-                        className={`size-2 rounded-full ${i === slide ? "bg-emerald" : "bg-muted"}`}
-                      />
-                    ))}
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setSlide((s) => (s + 1) % images.length)}
-                  >
-                    Next →
-                  </Button>
+                    <ShopImage
+                      src={images[slide] ?? images[0] ?? ""}
+                      alt={product.title}
+                      className="absolute inset-0"
+                    />
+                    <ZoomIn className="absolute right-2 top-2 size-5 text-foreground/70" />
+                  </button>
+                  <span className="absolute bottom-2 right-2 rounded-full bg-card/90 px-2 py-0.5 text-[10px] font-semibold backdrop-blur">
+                    {slide + 1}/{images.length}
+                  </span>
                 </div>
-              )}
-            </>
-          ) : (
-            <div className="grid aspect-square place-items-center bg-muted text-muted-foreground">
-              <Store className="size-10" />
-            </div>
-          )}
-
-          <div className="space-y-3 p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-emerald-soft px-2.5 py-1 text-[11px] font-bold text-emerald">
-                {conditionLabel(product.condition)}
-              </span>
-              <span className="rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-bold text-primary">
-                {product.status === "sold"
-                  ? "Sold / বিক্রি হয়ে গেছে"
-                  : product.status === "reserved"
-                    ? "Reserved / রিজার্ভ"
-                    : "Available / বিক্রয়যোগ্য"}
-              </span>
-              {product.isNegotiable && (
-                <span className="text-[10px] text-muted-foreground">
-                  Negotiable / দরদাম করা যাবে
-                </span>
-              )}
-            </div>
-            <h1 className="font-display text-lg font-bold leading-tight">{product.title}</h1>
-            <p className="text-2xl font-bold text-emerald">{formatPrice(product.price)}</p>
-            <p className="text-[11px] text-muted-foreground">
-              {categoryLabel(product.category)} · {timeAgo(product.createdAt)}
-            </p>
-            {product.description && (
-              <p className="whitespace-pre-wrap text-sm text-foreground/85">
-                {product.description}
-              </p>
+                {images.length > 1 && (
+                  <div className="flex items-center justify-between gap-2 p-3">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSlide((s) => (s - 1 + images.length) % images.length)}
+                    >
+                      ← Prev
+                    </Button>
+                    <div className="flex gap-1">
+                      {images.map((src, i) => (
+                        <button
+                          key={src}
+                          type="button"
+                          aria-label={`Image ${i + 1}`}
+                          onClick={() => setSlide(i)}
+                          className={`size-2 rounded-full ${i === slide ? "bg-emerald" : "bg-muted"}`}
+                        />
+                      ))}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSlide((s) => (s + 1) % images.length)}
+                    >
+                      Next →
+                    </Button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="grid aspect-square place-items-center bg-muted text-muted-foreground">
+                <Store className="size-10" />
+              </div>
             )}
-            <div className="flex items-center gap-3 rounded-2xl bg-muted/60 p-3 text-xs">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-soft text-emerald">
-                <Store className="size-5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold">{seller || "Campus seller"}</p>
-                <p className="text-[10px] text-muted-foreground">Campus seller / ক্যাম্পাস বিক্রেতা</p>
+          </section>
+
+          <div className="space-y-3 lg:sticky lg:top-28">
+            <div className="rounded-3xl border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-emerald-soft px-2.5 py-1 text-[11px] font-bold text-emerald">
+                  {conditionLabel(product.condition)}
+                </span>
+                <span className="rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-bold text-primary">
+                  {product.status === "sold"
+                    ? "Sold / বিক্রি হয়ে গেছে"
+                    : product.status === "reserved"
+                      ? "Reserved / রিজার্ভ"
+                      : "Available / বিক্রয়যোগ্য"}
+                </span>
+                {product.isNegotiable && (
+                  <span className="text-[10px] text-muted-foreground">
+                    Negotiable / দরদাম করা যাবে
+                  </span>
+                )}
+              </div>
+              <h1 className="font-display text-lg font-bold leading-tight">{product.title}</h1>
+              <p className="text-2xl font-bold text-emerald">{formatPrice(product.price)}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {categoryLabel(product.category)} · {timeAgo(product.createdAt)}
+              </p>
+              {product.description && (
+                <p className="whitespace-pre-wrap text-sm text-foreground/85">
+                  {product.description}
+                </p>
+              )}
+              <div className="flex items-center gap-3 rounded-2xl bg-muted/60 p-3 text-xs">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-soft text-emerald">
+                  <Store className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold">{seller || "Campus seller"}</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    Campus seller / ক্যাম্পাস বিক্রেতা
+                  </p>
+                </div>
               </div>
             </div>
           </div>
-        </section>
 
-        <section id="shop-contact" className="space-y-2">
-          <h2 className="text-sm font-bold">Contact seller / বিক্রেতার সাথে যোগাযোগ</h2>
-          {contact ? (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <Button asChild className="bg-emerald text-emerald-foreground hover:bg-emerald/90">
-                <a href={`tel:${contact.phone}`}>
-                  <Phone /> Call / কল
-                </a>
-              </Button>
-              <Button variant="outline" asChild>
-                <a
-                  href={whatsappLink(contact.whatsapp || contact.phone)}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <MessageCircle /> WhatsApp
-                </a>
-              </Button>
-              <Button variant="outline" onClick={() => void copyNumber(contact.phone)}>
-                <Copy /> Copy number
-              </Button>
-            </div>
-          ) : (
-            <p className="rounded-2xl border border-dashed border-border bg-card p-3 text-center text-[11px] text-muted-foreground">
-              No contact number provided / কোনো যোগাযোগ নম্বর দেওয়া হয়নি
-            </p>
-          )}
-        </section>
-      </main>
+          <section id="shop-contact" className="space-y-2 lg:col-start-2">
+            <h2 className="text-sm font-bold">Contact seller / বিক্রেতার সাথে যোগাযোগ</h2>
+            {contact ? (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-1">
+                <Button asChild className="bg-emerald text-emerald-foreground hover:bg-emerald/90">
+                  <a href={`tel:${contact.phone}`}>
+                    <Phone /> Call / কল
+                  </a>
+                </Button>
+                <Button variant="outline" asChild>
+                  <a
+                    href={whatsappLink(contact.whatsapp || contact.phone)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <MessageCircle /> WhatsApp
+                  </a>
+                </Button>
+                <Button variant="outline" onClick={() => void copyNumber(contact.phone)}>
+                  <Copy /> Copy number
+                </Button>
+              </div>
+            ) : (
+              <p className="rounded-2xl border border-dashed border-border bg-card p-3 text-center text-[11px] text-muted-foreground">
+                No contact number provided / কোনো যোগাযোগ নম্বর দেওয়া হয়নি
+              </p>
+            )}
+          </section>
+        </div>
+      </div>
 
       <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 gap-2 rounded-2xl border border-border bg-card/95 p-2 shadow-[var(--shadow-float)] backdrop-blur">
         <Button

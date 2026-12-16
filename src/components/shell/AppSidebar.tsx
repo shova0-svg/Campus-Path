@@ -63,7 +63,10 @@ export function AppSidebar({
         <a
           href="/"
           className="flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring"
-          aria-label="Campus Path"
+          // In the full sidebar the wordmark and the tagline are visible, so the
+          // accessible name is the content itself. In the icon-only rail there
+          // is no visible text to name the link, so it needs an explicit label.
+          aria-label={isRail ? "Campus Path" : undefined}
           onClick={(event) => {
             // Let the router handle plain left-clicks so it keeps its own
             // navigation semantics (preload, scroll restoration).
@@ -72,7 +75,10 @@ export function AppSidebar({
             void navigate({ to: "/" });
           }}
         >
-          <Logo variant="icon" size={isRail ? 30 : 30} />
+          {/* In the full sidebar the wordmark text below already names the
+              link, so the icon must be decorative. In the icon-only rail it
+              is the only name source, so it keeps its alt text. */}
+          <Logo variant="icon" size={30} decorative={!isRail} />
           {!isRail && (
             <span className="flex min-w-0 flex-col leading-none">
               <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight">

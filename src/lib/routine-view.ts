@@ -14,10 +14,6 @@ export interface RoutineViewSelection {
   shift: Shift;
 }
 
-export function hasRoutine(semester: number, shift: Shift = 1): boolean {
-  return ROUTINES.some((r) => r.semester === semester && r.shift === shift);
-}
-
 /** Ignores old/invalid values (including routine-view-v1) and falls back to the profile. */
 export function readRoutineView(
   raw: string | null,

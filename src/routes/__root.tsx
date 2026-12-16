@@ -8,21 +8,42 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { PreferencesProvider } from "@/hooks/use-preferences";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ErrorState } from "@/components/sohoj/ErrorState";
-import { FeedbackHost } from "@/components/sohoj/FeedbackDialog";
-import { PushSoundHost } from "@/components/sohoj/PushSoundHost";
-import { AppShellProvider } from "@/components/shell/AppShellProvider";
 import { openFeedback } from "@/lib/feedback";
+import {
+  landingJsonLd,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_URL,
+  OG_IMAGE_WIDTH,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_URL,
+} from "@/lib/seo";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { registerServiceWorker } from "../lib/pwa";
 import { hideLovableBadge } from "../lib/hide-badge";
+
+// The app shell, the feedback dialog and the push-sound host are only used
+// by signed-in routes. They are lazy so a signed-out visitor on the public
+// landing page never downloads the authenticated application bundle.
+const AppShellProvider = lazy(() =>
+  import("@/components/shell/AppShellProvider").then((m) => ({
+    default: m.AppShellProvider,
+  })),
+);
+const FeedbackHost = lazy(() =>
+  import("@/components/sohoj/FeedbackDialog").then((m) => ({ default: m.FeedbackHost })),
+);
+const PushSoundHost = lazy(() =>
+  import("@/components/sohoj/PushSoundHost").then((m) => ({ default: m.PushSoundHost })),
+);
 
 function NotFoundComponent() {
   return (
@@ -82,10 +103,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Find your way on campus — class routines, room navigation and QR checkpoints for polytechnic students in Bangladesh.",
       },
       { name: "author", content: "Campus Path" },
-      { property: "og:title", content: "Campus Path" },
+      { property: "og:title", content: SITE_NAME },
       {
         property: "og:description",
-        content: "Find your way on campus — smart campus navigation for polytechnic students.",
+        content: SITE_DESCRIPTION,
       },
       { name: "theme-color", content: "#0B1F3A" },
       { name: "mobile-web-app-capable", content: "yes" },
@@ -93,12 +114,27 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "Campus Path" },
       { name: "application-name", content: "Campus Path" },
-      { property: "og:site_name", content: "Campus Path" },
+      { property: "og:site_name", content: SITE_NAME },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: SITE_URL },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Campus Path" },
-      { name: "twitter:description", content: "Find your way on campus" },
-      { property: "og:image", content: "/og-image.png" },
+      { name: "twitter:title", content: SITE_NAME },
+      { name: "twitter:description", content: SITE_DESCRIPTION },
+      { property: "og:image", content: OG_IMAGE_URL },
+      { property: "og:image:width", content: String(OG_IMAGE_WIDTH) },
+      { property: "og:image:height", content: String(OG_IMAGE_HEIGHT) },
+      { property: "og:image:alt", content: "Campus Path — Find your way on campus" },
+      { name: "twitter:image", content: OG_IMAGE_URL },
+      // Signed-in routes are not for search engines. The landing page and the
+      // auth screen override this with an indexable or noindex tag of their
+      // own (DESIGN.md §12.5).
+      { name: "robots", content: "noindex, nofollow" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify(landingJsonLd()),
+      },
     ],
     links: [
       {
@@ -111,7 +147,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
       { rel: "icon", href: "/icons/favicon-16.png", sizes: "16x16", type: "image/png" },
       // Fonts are self-hosted so the app works offline and makes no third-party
-      // request. Only the two critical body weights are preloaded.
+      // request. Only the two critical body weights are preloaded. Dropping the
+      // Bengali preload was measured and made the first paint slower, because
+      // the Bangla headline then swapped in late.
       {
         rel: "preload",
         href: "/fonts/inter-latin.woff2",
@@ -165,8 +203,6 @@ function RootComponent() {
           </PreferencesProvider>
         </AuthProvider>
       </ErrorBoundary>
-      <FeedbackHost />
-      <PushSoundHost />
       {/* Toasts sit just above the bottom tab bar, never over the header. */}
       <Toaster
         position="bottom-center"
@@ -211,8 +247,14 @@ function ShellRouter() {
   return isPublicRoute ? (
     <Outlet />
   ) : (
-    <AppShellProvider>
-      <Outlet />
-    </AppShellProvider>
+    <Suspense fallback={<Outlet />}>
+      <AppShellProvider>
+        <Outlet />
+        {/* These hosts are app-only. Mounting them here keeps their code out
+            of the public landing page bundle entirely. */}
+        <FeedbackHost />
+        <PushSoundHost />
+      </AppShellProvider>
+    </Suspense>
   );
 }

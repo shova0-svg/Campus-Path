@@ -15,12 +15,6 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
   bn: "বাংলা",
 };
 
-/** Endonyms so the toggle always reads naturally in the language it switches to. */
-export const LANGUAGE_ENDONYMS: Record<Language, string> = {
-  en: "English",
-  bn: "বাংলা",
-};
-
 export function isLanguage(value: unknown): value is Language {
   return value === "en" || value === "bn";
 }

@@ -48,6 +48,9 @@ import {
 } from "@/components/ui/select";
 import { CATEGORY_ICON, CATEGORY_TONE } from "./category-icon";
 import { QrMaker } from "./QrMaker";
+import { AdminTable } from "@/components/shell/AdminTable";
+import { RowActionMenu } from "@/components/shell/RowActionMenu";
+import { StatTile, StatTileGrid } from "@/components/shell/StatTile";
 import {
   floorLabel,
   groupInstitutes,
@@ -63,6 +66,7 @@ import {
   DEPARTMENT_OPTIONS,
   departmentKey,
   groupTeachers,
+  teacherGroupLabel,
   teacherId,
   type Teacher,
   type TeacherStore,
@@ -89,6 +93,7 @@ import {
 } from "@/lib/feedback";
 
 type Tab =
+  | "overview"
   | "rooms"
   | "buildings"
   | "teachers"
@@ -167,7 +172,7 @@ export function AdminPanel({
   useEffect(() => {
     if (open) {
       setInstituteId(currentInstituteId);
-      setTab("rooms");
+      setTab("overview");
       setEditingBuilding(null);
       setEditingTeacher(null);
     }
@@ -214,9 +219,29 @@ export function AdminPanel({
     () => sortRooms(searchLocations(rooms, institute.buildings, query, "all")),
     [rooms, institute.buildings, query],
   );
-  const instituteTeachers = teacherStore[institute.id] ?? [];
+  const instituteTeachers = useMemo(
+    () => teacherStore[institute.id] ?? [],
+    [teacherStore, institute.id],
+  );
+  const [teacherQuery, setTeacherQuery] = useState("");
+  const shownTeachers = useMemo(() => {
+    const q = teacherQuery.trim().toLowerCase();
+    if (!q) return instituteTeachers;
+    return instituteTeachers.filter((teacher) =>
+      [
+        teacher.name,
+        teacher.designation,
+        teacher.department,
+        teacher.room,
+        teacherGroupLabel(teacher),
+      ]
+        .filter(Boolean)
+        .some((field) => String(field).toLowerCase().includes(q)),
+    );
+  }, [instituteTeachers, teacherQuery]);
 
   const tabs: { id: Tab; label: string; icon: typeof Users }[] = [
+    { id: "overview", label: "Overview", icon: BarChart3 },
     { id: "rooms", label: "Rooms", icon: Pencil },
     { id: "buildings", label: "Buildings", icon: Building2 },
     { id: "teachers", label: "Teachers", icon: UserRound },
@@ -255,33 +280,6 @@ export function AdminPanel({
                 </span>
               </DialogDescription>
             </DialogHeader>
-
-            <div className="mt-3 flex gap-1 overflow-x-auto rounded-xl bg-primary-foreground/10 p-1 [scrollbar-width:none] sm:grid sm:grid-cols-5 sm:overflow-visible [&::-webkit-scrollbar]:hidden">
-              {tabs.map((t) => {
-                const Icon = t.icon;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    title={t.id === "teacherAccounts" ? "Teacher Accounts" : t.label}
-                    onClick={() => {
-                      setTab(t.id);
-                      setEditingBuilding(null);
-                      setEditingTeacher(null);
-                    }}
-                    className={cn(
-                      "flex min-w-0 shrink-0 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors sm:text-xs",
-                      tab === t.id
-                        ? "bg-primary-foreground text-primary"
-                        : "text-primary-foreground/75",
-                    )}
-                  >
-                    <Icon className="size-3.5 shrink-0" />
-                    <span className="truncate">{t.label}</span>
-                  </button>
-                );
-              })}
-            </div>
 
             <div className="mt-3 flex gap-2">
               {isSuper || manageable.length > 1 ? (
@@ -324,13 +322,138 @@ export function AdminPanel({
             </div>
           </div>
 
+          {/* The sub-navigation row above the table (DESIGN.md §11.9). It
+              scrolls sideways on a phone and sits as a full row on a desktop. */}
+          <nav
+            aria-label="Admin sections"
+            className="flex shrink-0 gap-1 overflow-x-auto border-b border-border bg-card px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {tabs.map((t) => {
+              const Icon = t.icon;
+              const active = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  title={t.id === "teacherAccounts" ? "Teacher Accounts" : t.label}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => {
+                    setTab(t.id);
+                    setEditingBuilding(null);
+                    setEditingTeacher(null);
+                  }}
+                  className={cn(
+                    "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors",
+                    active
+                      ? "bg-primary-soft text-primary"
+                      : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                  )}
+                >
+                  <Icon className="size-3.5 shrink-0" />
+                  <span className="whitespace-nowrap">{t.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {tab === "overview" && (
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+              {/* The Overview opens with four stat tiles (DESIGN.md §11.9). */}
+              <StatTileGrid className="mb-4">
+                <StatTile
+                  label="Rooms"
+                  value={rooms.length}
+                  hint={`${shown.length} shown`}
+                  icon={<Pencil className="size-4" />}
+                />
+                <StatTile
+                  label="Teachers"
+                  value={instituteTeachers.length}
+                  hint={`${shownTeachers.length} shown`}
+                  icon={<UserRound className="size-4" />}
+                />
+                <StatTile
+                  label="Buildings"
+                  value={institute.buildings.length}
+                  hint={institute.name}
+                  icon={<Building2 className="size-4" />}
+                />
+                <StatTile
+                  label="Open feedback"
+                  value={feedbackRows.length}
+                  hint="Waiting for a reply"
+                  icon={<MessageSquare className="size-4" />}
+                />
+              </StatTileGrid>
+
+              <div className="grid gap-4 lg:grid-cols-2">
+                <section className="space-y-2">
+                  <h3 className="text-sm font-semibold">Quick actions / দ্রুত কাজ</h3>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Button
+                      variant="outline"
+                      className="h-11 justify-start gap-2"
+                      onClick={() => setTab("rooms")}
+                    >
+                      <Pencil className="size-4" /> Rooms / রুম
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="h-11 justify-start gap-2"
+                      onClick={() => setTab("teachers")}
+                    >
+                      <UserRound className="size-4" /> Teachers / শিক্ষক
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="h-11 justify-start gap-2"
+                      onClick={() => setTab("notices")}
+                    >
+                      <BellRing className="size-4" /> Notice / নোটিশ
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="h-11 justify-start gap-2"
+                      onClick={() => setTab("feedback")}
+                    >
+                      <MessageSquare className="size-4" /> Feedback / মতামত
+                    </Button>
+                  </div>
+                </section>
+
+                <section className="space-y-2">
+                  <h3 className="text-sm font-semibold">Recently updated / সাম্প্রতিক</h3>
+                  <ul className="space-y-1.5">
+                    {rooms.slice(0, 6).map((loc) => (
+                      <li
+                        key={loc.id}
+                        className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs"
+                      >
+                        <span className="truncate font-semibold">{loc.name}</span>
+                        <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
+                          {floorLabel(loc.floor)}
+                        </span>
+                      </li>
+                    ))}
+                    {rooms.length === 0 ? (
+                      <li className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                        No rooms yet.
+                      </li>
+                    ) : null}
+                  </ul>
+                </section>
+              </div>
+            </div>
+          )}
+
           {tab === "rooms" && (
             <>
-              <div className="space-y-3 border-b border-border px-5 py-4">
+              {/* The filter row (DESIGN.md §11.9): a search box plus the
+                  add button, above the table. */}
+              <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-3">
                 <Button
                   variant="emerald"
-                  size="xl"
-                  className="w-full"
+                  className="h-11 shrink-0"
                   onClick={() => onAdd(institute.id)}
                 >
                   <Plus /> Add New Room
@@ -343,63 +466,80 @@ export function AdminPanel({
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Find a room to edit…"
                     aria-label="Find a room to edit"
-                    className="h-11 rounded-xl pl-10"
+                    className="h-11 min-w-0 flex-1 rounded-xl pl-10 lg:max-w-sm"
                   />
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {rooms.length} rooms at {institute.name}
+                <p className="ml-auto shrink-0 text-xs text-muted-foreground">
+                  {shown.length} of {rooms.length} rooms
                 </p>
               </div>
 
-              <ul className="flex-1 space-y-2 overflow-y-auto px-5 py-4">
-                {shown.length === 0 && (
-                  <li className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                    No rooms here yet. Add one, or save a routine — rooms are created automatically.
-                  </li>
-                )}
-                {shown.map((loc) => {
-                  const Icon = CATEGORY_ICON[loc.category];
-                  const building = institute.buildings.find((b) => b.id === loc.buildingId);
-                  return (
-                    <li
-                      key={loc.id}
-                      className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3"
-                    >
-                      <span
-                        className={cn(
-                          "grid size-10 shrink-0 place-items-center rounded-xl",
-                          CATEGORY_TONE[loc.category],
-                        )}
-                      >
-                        <Icon className="size-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{loc.name}</span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {building?.name ?? "Building"} · {floorLabel(loc.floor)}
-                        </span>
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Edit ${loc.name}`}
-                        onClick={() => onEdit(institute.id, loc)}
-                      >
-                        <Pencil />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Delete ${loc.name}`}
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => setPendingDelete(loc)}
-                      >
-                        <Trash2 />
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+                <AdminTable
+                  label="Rooms"
+                  rows={shown}
+                  rowKey={(loc) => loc.id}
+                  emptyMessage="No rooms here yet. Add one, or save a routine — rooms are created automatically."
+                  columns={[
+                    {
+                      key: "name",
+                      label: "Room",
+                      sortValue: (loc) => loc.name,
+                      render: (loc) => {
+                        const Icon = CATEGORY_ICON[loc.category];
+                        return (
+                          <span className="flex items-center gap-2">
+                            <span
+                              className={cn(
+                                "grid size-7 shrink-0 place-items-center rounded-lg",
+                                CATEGORY_TONE[loc.category],
+                              )}
+                            >
+                              <Icon className="size-3.5" />
+                            </span>
+                            <span className="truncate font-semibold">{loc.name}</span>
+                          </span>
+                        );
+                      },
+                    },
+                    {
+                      key: "building",
+                      label: "Building",
+                      sortValue: (loc) =>
+                        institute.buildings.find((b) => b.id === loc.buildingId)?.name ?? "",
+                      render: (loc) =>
+                        institute.buildings.find((b) => b.id === loc.buildingId)?.name ?? "—",
+                    },
+                    {
+                      key: "floor",
+                      label: "Floor",
+                      sortValue: (loc) => loc.floor,
+                      render: (loc) => floorLabel(loc.floor),
+                    },
+                    {
+                      key: "category",
+                      label: "Type",
+                      sortValue: (loc) => loc.category,
+                      render: (loc) => (
+                        <span className="capitalize text-muted-foreground">{loc.category}</span>
+                      ),
+                    },
+                  ]}
+                  renderActions={(loc) => (
+                    <RowActionMenu
+                      label={`Actions for ${loc.name}`}
+                      actions={[
+                        { label: "Edit", onSelect: () => onEdit(institute.id, loc) },
+                        {
+                          label: "Delete",
+                          destructive: true,
+                          onSelect: () => setPendingDelete(loc),
+                        },
+                      ]}
+                    />
+                  )}
+                />
+              </div>
             </>
           )}
 
@@ -491,63 +631,101 @@ export function AdminPanel({
                 />
               ) : (
                 <>
-                  <Button
-                    variant="emerald"
-                    size="xl"
-                    className="w-full"
-                    onClick={() => setEditingTeacher("new")}
-                  >
-                    <Plus /> Add New Teacher
-                  </Button>
-                  <p className="mt-2 text-[11px] text-muted-foreground">
+                  {/* The filter row (DESIGN.md §11.9). */}
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="emerald"
+                      className="h-11 shrink-0"
+                      onClick={() => setEditingTeacher("new")}
+                    >
+                      <Plus /> Add New Teacher
+                    </Button>
+                    <div className="relative min-w-0 flex-1 lg:max-w-sm">
+                      <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        value={teacherQuery}
+                        onChange={(e) => setTeacherQuery(e.target.value)}
+                        placeholder="Find a teacher…"
+                        aria-label="Find a teacher"
+                        className="h-11 rounded-xl pl-10"
+                      />
+                    </div>
+                    <p className="ml-auto shrink-0 text-xs text-muted-foreground">
+                      {shownTeachers.length} of {instituteTeachers.length} teachers
+                    </p>
+                  </div>
+                  <p className="mb-3 text-[11px] text-muted-foreground">
                     Institute ও Department বেছে নিয়ে শিক্ষক যোগ করুন — Teachers page-এ দেখা যাবে।
                   </p>
-                  {groupTeachers(instituteTeachers).map((group) => (
-                    <div key={group.key} className="mt-4">
-                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-primary">
-                        {group.label} ({group.teachers.length})
-                      </p>
-                      <ul className="space-y-2">
-                        {group.teachers.map((teacher) => (
-                          <li
-                            key={teacherId(teacher)}
-                            className="flex items-center gap-2 rounded-2xl border border-border bg-card p-2.5"
-                          >
-                            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-                              <UserRound className="size-4" />
+                  <AdminTable
+                    label="Teachers"
+                    rows={shownTeachers}
+                    rowKey={(teacher) => teacherId(teacher)}
+                    emptyMessage="No teachers match this search."
+                    columns={[
+                      {
+                        key: "name",
+                        label: "Teacher",
+                        sortValue: (teacher) => teacher.name,
+                        render: (teacher) => (
+                          <span className="flex items-center gap-2">
+                            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
+                              <UserRound className="size-3.5" />
                             </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-xs font-semibold">
-                                {teacher.name}
-                              </span>
-                              <span className="block truncate text-[10px] text-muted-foreground">
-                                {teacher.designation || group.label}
-                              </span>
-                            </span>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label={`Edit ${teacher.name}`}
-                              onClick={() => setEditingTeacher(teacher)}
-                            >
-                              <Pencil />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label={`Delete ${teacher.name}`}
-                              className="text-destructive hover:text-destructive"
-                              onClick={() =>
-                                void onDeleteTeacher(teacher.id ?? teacherId(teacher), institute.id)
-                              }
-                            >
-                              <Trash2 />
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
+                            <span className="truncate font-semibold">{teacher.name}</span>
+                          </span>
+                        ),
+                      },
+                      {
+                        key: "designation",
+                        label: "Designation",
+                        sortValue: (teacher) => teacher.designation ?? "",
+                        render: (teacher) => (
+                          <span className="text-muted-foreground">
+                            {teacher.designation || "—"}
+                          </span>
+                        ),
+                      },
+                      {
+                        key: "department",
+                        label: "Department",
+                        sortValue: (teacher) => teacher.department ?? "",
+                        render: (teacher) => (
+                          <span className="text-muted-foreground">{teacher.department || "—"}</span>
+                        ),
+                      },
+                      {
+                        key: "room",
+                        label: "Room",
+                        sortValue: (teacher) => teacher.room ?? "",
+                        render: (teacher) => <span>{teacher.room || "—"}</span>,
+                      },
+                      {
+                        key: "group",
+                        label: "Group",
+                        sortValue: (teacher) => teacherGroupLabel(teacher),
+                        render: (teacher) => (
+                          <span className="text-muted-foreground">
+                            {teacherGroupLabel(teacher)}
+                          </span>
+                        ),
+                      },
+                    ]}
+                    renderActions={(teacher) => (
+                      <RowActionMenu
+                        label={`Actions for ${teacher.name}`}
+                        actions={[
+                          { label: "Edit", onSelect: () => setEditingTeacher(teacher) },
+                          {
+                            label: "Delete",
+                            destructive: true,
+                            onSelect: () =>
+                              void onDeleteTeacher(teacher.id ?? teacherId(teacher), institute.id),
+                          },
+                        ]}
+                      />
+                    )}
+                  />
                 </>
               )}
             </div>
@@ -688,25 +866,64 @@ export function AdminPanel({
                       Ekhono kono feedback nei.
                     </p>
                   ) : (
-                    <ul className="space-y-2">
-                      {shownFeedback.map((f) => (
-                        <li key={f.id} className="rounded-2xl border border-border bg-card p-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-amber-500">
+                    <AdminTable
+                      label="Feedback"
+                      rows={shownFeedback}
+                      rowKey={(f) => f.id}
+                      emptyMessage="Ekhono kono feedback nei."
+                      columns={[
+                        {
+                          key: "rating",
+                          label: "Rating",
+                          sortValue: (f) => f.rating,
+                          render: (f) => (
+                            <span className="whitespace-nowrap text-amber-500">
                               {"★".repeat(f.rating)}
                             </span>
-                            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+                          ),
+                        },
+                        {
+                          key: "message",
+                          label: "Feedback",
+                          sortValue: (f) => f.message ?? "",
+                          render: (f) => (
+                            <span className="line-clamp-2 block max-w-[420px]">
+                              {f.message || "—"}
+                            </span>
+                          ),
+                        },
+                        {
+                          key: "category",
+                          label: "Category",
+                          sortValue: (f) => f.category,
+                          render: (f) => (
+                            <span className="whitespace-nowrap text-muted-foreground">
                               {categoryLabel(f.category).split(" / ")[0]}
                             </span>
-                          </div>
-                          <p className="mt-1 text-xs text-foreground">{f.message || "—"}</p>
-                          <p className="mt-1 text-[10px] text-muted-foreground">
-                            {f.page ? `${f.page} · ` : ""}
-                            {new Date(f.created_at).toLocaleString()}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
+                          ),
+                        },
+                        {
+                          key: "page",
+                          label: "Page",
+                          sortValue: (f) => f.page ?? "",
+                          render: (f) => (
+                            <span className="whitespace-nowrap text-muted-foreground">
+                              {f.page || "—"}
+                            </span>
+                          ),
+                        },
+                        {
+                          key: "created",
+                          label: "Received",
+                          sortValue: (f) => f.created_at,
+                          render: (f) => (
+                            <span className="whitespace-nowrap text-[10px] text-muted-foreground">
+                              {new Date(f.created_at).toLocaleString()}
+                            </span>
+                          ),
+                        },
+                      ]}
+                    />
                   )}
                 </>
               )}

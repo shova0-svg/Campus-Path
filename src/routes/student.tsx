@@ -116,7 +116,7 @@ function StudentPage() {
 
   return (
     <PageFrame>
-      <main className="w-full space-y-5">
+      <div className="w-full space-y-5">
         {/* Account Center: identity, grouped settings links, sign out. */}
         <AccountCenter />
 
@@ -181,7 +181,7 @@ function StudentPage() {
             </div>
           </details>
         ) : null}
-      </main>
+      </div>
     </PageFrame>
   );
 }

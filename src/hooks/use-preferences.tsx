@@ -161,9 +161,4 @@ export function usePreferences(): PreferencesContextValue {
   return ctx;
 }
 
-/** Convenience hook for components that only need the translator. */
-export function useTranslation(): (key: TranslationKey) => string {
-  return usePreferences().t;
-}
-
 export { LANGUAGES };

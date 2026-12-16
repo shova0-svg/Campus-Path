@@ -23,12 +23,22 @@ describe("<Logo>", () => {
     expect(screen.getByAltText("Campus Path")).toBeTruthy();
   });
 
-  it("renders the live wordmark with an accessible label", () => {
-    render(<Logo />);
-    expect(screen.getByLabelText("Campus Path")).toBeTruthy();
+  it("renders the live wordmark with an accessible name", () => {
+    const { container } = render(<Logo />);
+    // The wordmark text itself is the accessible name, so the wrapper carries
+    // no aria-label. An aria-label here would duplicate the visible text and
+    // trip the axe `label-content-name-mismatch` rule.
+    expect(container.firstElementChild?.getAttribute("aria-label")).toBeNull();
     expect(screen.getByAltText("Campus Path")).toBeTruthy();
     expect(screen.getByText("Campus")).toBeTruthy();
     expect(screen.getByText("Path")).toBeTruthy();
+  });
+
+  it("marks the icon decorative when the wordmark is already visible", () => {
+    render(<Logo decorative />);
+    // A decorative icon has an empty alt, so it is skipped by screen readers.
+    expect(screen.queryByAltText("Campus Path")).toBeNull();
+    expect(screen.getByText("Campus")).toBeTruthy();
   });
 
   it("shows the tagline only when asked", () => {

@@ -88,9 +88,6 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-/** Flat list of every navigation item, used by the bottom bar. */
-export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items);
-
 /**
  * The phone bottom bar.
  *
@@ -98,8 +95,6 @@ export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items);
  * anywhere, and the bar now carries the AI drawer instead. It stays reachable
  * from the sidebar, the account centre and the error screens.
  */
-export const BOTTOM_BAR_ITEMS: NavItem[] = NAV_ITEMS.filter((item) => item.inBottomBar);
-
 export function isNavItemVisible(
   item: NavItem,
   roles: { isAdmin: boolean; isCr: boolean },

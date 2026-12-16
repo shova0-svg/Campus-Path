@@ -19,16 +19,16 @@ function NotificationInbox() {
 
   return (
     <PageFrame>
-      <main className="w-full space-y-4">
+      <div className="w-full space-y-4">
         <div className="flex items-center gap-2">
-          <Link to="/shop" aria-label="Back to shop">
-            <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
+          <Button variant="ghost" size="sm" asChild className="-ml-2 text-muted-foreground">
+            <Link to="/shop">
               <ArrowLeft /> Shop
-            </Button>
-          </Link>
-          <span className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-primary">
+            </Link>
+          </Button>
+          <h1 className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-primary">
             <Bell className="size-4" /> Inbox / ইনবক্স
-          </span>
+          </h1>
         </div>
         {rows.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
@@ -62,7 +62,7 @@ function NotificationInbox() {
             ))}
           </ul>
         )}
-      </main>
+      </div>
     </PageFrame>
   );
 }

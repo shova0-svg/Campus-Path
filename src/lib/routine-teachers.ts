@@ -239,6 +239,3 @@ export function scheduleByTeacherId(
   }
   return result;
 }
-
-/** MA (1st shift MD. MOHON ALI vs 2nd shift Mohammad Ali) stays unresolved. */
-export const POSSIBLE_SAME_PERSON = ["MA"];

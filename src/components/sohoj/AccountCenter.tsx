@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AccountMeta, AccountRow, AccountSection } from "@/components/sohoj/AccountSection";
+import { AccountNav } from "@/components/sohoj/AccountNav";
 import { LanguageToggle } from "@/components/sohoj/LanguageToggle";
 import { useAuth } from "@/hooks/use-auth";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -51,11 +52,14 @@ export function AccountCenter() {
   }, []);
 
   // The display name and avatar live in `profiles`; load them for the header.
+  // The user id, not the user object, so a re-created identity object cannot
+  // re-trigger the load.
+  const userId = user?.id ?? "";
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     let active = true;
     void import("@/lib/repo/account").then(({ loadAccountProfile }) =>
-      loadAccountProfile(user.id).then((row) => {
+      loadAccountProfile(userId).then((row) => {
         if (!active) return;
         setAvatar(row.avatarPath);
         setPhone(row.phone);
@@ -64,7 +68,7 @@ export function AccountCenter() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [userId]);
 
   const email = user?.email ?? "";
   const name = displayName ?? profile?.name ?? "";
@@ -117,30 +121,38 @@ export function AccountCenter() {
 
       {/* Account actions. */}
       <AccountSection>
-        <AccountRow
-          icon={<Pencil className="size-4" />}
-          label={t("editProfile")}
-          hint={t("displayNameHint")}
-          to="/settings/profile"
-        />
-        <AccountRow
-          icon={<CalendarClock className="size-4" />}
-          label={t("classInfo")}
-          hint={profile ? instituteName(profile.instituteId) : t("classNotSet")}
-          to="/settings/class"
-        />
-        <AccountRow
-          icon={<Bell className="size-4" />}
-          label={t("notifications")}
-          hint={t("notificationPrefsSubtitle")}
-          to="/settings/notifications"
-        />
-        <AccountRow
-          icon={<Moon className="size-4" />}
-          label={t("appearance")}
-          hint={t("appearanceSubtitle")}
-          to="/settings/appearance"
-        />
+        {/* The phone list. */}
+        <div className="lg:hidden">
+          <AccountRow
+            icon={<Pencil className="size-4" />}
+            label={t("editProfile")}
+            hint={t("displayNameHint")}
+            to="/settings/profile"
+          />
+          <AccountRow
+            icon={<CalendarClock className="size-4" />}
+            label={t("classInfo")}
+            hint={profile ? instituteName(profile.instituteId) : t("classNotSet")}
+            to="/settings/class"
+          />
+          <AccountRow
+            icon={<Bell className="size-4" />}
+            label={t("notifications")}
+            hint={t("notificationPrefsSubtitle")}
+            to="/settings/notifications"
+          />
+          <AccountRow
+            icon={<Moon className="size-4" />}
+            label={t("appearance")}
+            hint={t("appearanceSubtitle")}
+            to="/settings/appearance"
+          />
+        </div>
+        {/* On a laptop the same rows sit in a sidebar beside the open panel, so
+            the phone list and the desktop list stay in step. */}
+        <div className="hidden px-4 py-3 lg:block">
+          <AccountNav />
+        </div>
       </AccountSection>
 
       {/* Support and about. */}

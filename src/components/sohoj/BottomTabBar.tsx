@@ -9,22 +9,25 @@ export type BottomTabId = "home" | "ai" | "shop" | "cr" | "profile" | "admin";
 interface Tab {
   id: BottomTabId;
   labelKey: TranslationKey;
-  ariaLabelKey: TranslationKey;
+  /**
+   * Optional fuller accessible name, used only when the visible label is too
+   * terse to stand alone ("AI" → "Ask Campus AI").
+   */
+  ariaLabelKey?: TranslationKey;
   icon: typeof House;
   /** Opens a panel over the current screen instead of navigating. */
   opensPanel?: boolean;
 }
 
 const TABS: Tab[] = [
-  { id: "home", labelKey: "navHome", ariaLabelKey: "navHome", icon: House },
+  { id: "home", labelKey: "navHome", icon: House },
   { id: "ai", labelKey: "navAi", ariaLabelKey: "askAi", icon: Sparkles, opensPanel: true },
-  { id: "shop", labelKey: "navShop", ariaLabelKey: "navShop", icon: Store },
-  { id: "cr", labelKey: "navCr", ariaLabelKey: "navCr", icon: ClipboardCheck },
+  { id: "shop", labelKey: "navShop", icon: Store },
+  { id: "cr", labelKey: "navCr", icon: ClipboardCheck },
   { id: "profile", labelKey: "navProfile", ariaLabelKey: "account", icon: UserRound },
   {
     id: "admin",
     labelKey: "navAdmin",
-    ariaLabelKey: "navAdmin",
     icon: ShieldCheck,
     opensPanel: true,
   },
@@ -79,7 +82,11 @@ export function BottomTabBar({ active, isAdmin, isCr, onSelect }: Props) {
               <li key={tab.id} className="min-w-0 flex-1">
                 <button
                   type="button"
-                  aria-label={t(tab.ariaLabelKey)}
+                  // The visible label is the accessible name. An `aria-label` that
+                  // merely repeats it duplicates the visible text and trips the axe
+                  // `label-content-name-mismatch` rule, so only the tabs whose
+                  // visible word is too terse to stand alone carry one.
+                  aria-label={tab.ariaLabelKey ? t(tab.ariaLabelKey) : undefined}
                   // A panel opens over the current screen, so it is never "the current
                   // page" — marking it current made a screen reader announce a page that
                   // did not change.

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { RowActionMenu } from "@/components/shell/RowActionMenu";
 import {
   Dialog,
   DialogContent,
@@ -60,6 +61,9 @@ const STATUS_FILTERS: { id: ShopStatus | "all"; label: string }[] = [
 function MyShop() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  // The user id, not the user object. Depending on the object would re-run
+  // the load whenever the identity object is recreated.
+  const userId = user?.id ?? "";
 
   const [tab, setTab] = useState<Tab>("listings");
   const [products, setProducts] = useState<ShopProduct[]>([]);
@@ -75,11 +79,11 @@ function MyShop() {
   }, [authLoading, user]);
 
   const load = useCallback(async () => {
-    if (!user) return;
+    if (!userId) return;
     setLoading(true);
     setLoadError("");
     try {
-      const [mine, incoming] = await Promise.all([listMyProducts(user.id), listIncomingRequests()]);
+      const [mine, incoming] = await Promise.all([listMyProducts(userId), listIncomingRequests()]);
       setProducts(mine);
       setRequests(incoming);
     } catch (e) {
@@ -92,7 +96,7 @@ function MyShop() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     void load();
@@ -211,11 +215,11 @@ function MyShop() {
       <div className="sticky top-0 z-30 border-b border-border bg-background/95 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
         <div className="shell-container">
           <div className="flex items-center gap-2">
-            <Link to="/shop" aria-label="Back to shop">
-              <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back to shop">
+            <Button variant="ghost" size="icon" asChild className="-ml-2">
+              <Link to="/shop" aria-label="Back to shop">
                 <ArrowLeft />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             <h1 className="min-w-0 flex-1 truncate text-sm font-bold">My Shop / আমার দোকান</h1>
             <Button variant="outline" size="icon" aria-label="Reload" onClick={() => void load()}>
               <RefreshCw className={loading ? "animate-spin" : ""} />
@@ -253,7 +257,7 @@ function MyShop() {
         </div>
       </div>
 
-      <main className="shell-container space-y-4 pt-4">
+      <div className="shell-container space-y-4 pt-4">
         {loadError && (
           <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-center">
             <p className="text-[11px] text-destructive">{loadError}</p>
@@ -334,11 +338,13 @@ function MyShop() {
                     </div>
                     <div className="flex shrink-0 flex-col items-end justify-between gap-1">
                       <div className="flex gap-1">
+                        {/* The phone keeps the two buttons side by side; a wider
+                            screen collapses them into one menu. */}
                         <Button
                           variant="ghost"
                           size="icon"
                           aria-label={`Edit ${p.title}`}
-                          className="size-8"
+                          className="size-9 lg:hidden"
                           onClick={() => navigate({ to: "/shop/new", search: { edit: p.id } })}
                         >
                           <Pencil className="size-4" />
@@ -347,11 +353,26 @@ function MyShop() {
                           variant="ghost"
                           size="icon"
                           aria-label={`Delete ${p.title}`}
-                          className="size-8 text-destructive"
+                          className="size-9 text-destructive lg:hidden"
                           onClick={() => setDeleting(p)}
                         >
                           <Trash2 className="size-4" />
                         </Button>
+                        <RowActionMenu
+                          label={`Actions for ${p.title}`}
+                          className="hidden lg:inline-flex"
+                          actions={[
+                            {
+                              label: "Edit",
+                              onSelect: () => navigate({ to: "/shop/new", search: { edit: p.id } }),
+                            },
+                            {
+                              label: "Delete",
+                              destructive: true,
+                              onSelect: () => setDeleting(p),
+                            },
+                          ]}
+                        />
                       </div>
                       {p.status === "sold" ? (
                         <Button
@@ -469,7 +490,7 @@ function MyShop() {
             )}
           </>
         )}
-      </main>
+      </div>
 
       <Dialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <DialogContent className="max-w-sm">

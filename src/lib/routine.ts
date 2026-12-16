@@ -174,8 +174,6 @@ export interface ClassRoutine {
   updatedAt: string;
 }
 
-export const DEFAULT_PERIODS: PeriodRow[] = periodsForShift(1);
-
 function derive(routine: Routine): ClassRoutine {
   const byCode = new Map(routine.subjects.map((s) => [s.code, s]));
   const stamp = `${routine.classStart}T00:00:00.000Z`;
@@ -244,16 +242,6 @@ export function parseRoutineStore(raw: string | null): ClassRoutine[] {
   return mergeWithCodeRoutines(parsed);
 }
 
-export function upsertRoutine(list: ClassRoutine[], routine: ClassRoutine): ClassRoutine[] {
-  const i = list.findIndex((r) => r.id === routine.id);
-  if (i < 0) return [routine, ...list];
-  return list.map((r, idx) => (idx === i ? routine : r));
-}
-
-export function deleteRoutine(list: ClassRoutine[], id: string): ClassRoutine[] {
-  return list.filter((r) => r.id !== id);
-}
-
 /* ---------------- Room-number logic (unchanged) ---------------- */
 
 /** Builds a room id from its number, e.g. "2302" → "routine-room-2302". */
@@ -280,10 +268,6 @@ export function parseRoomCode(room: string): RoomCodeParts | null {
 }
 
 /** The floor is the second digit of a 4-digit room code (1305 → 3). */
-export function roomFloor(room: string): number {
-  return parseRoomCode(room)?.floor ?? 0;
-}
-
 export function formatRoomCode(room: string): string | null {
   const parts = parseRoomCode(room);
   if (!parts) return null;

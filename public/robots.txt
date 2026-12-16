@@ -1,14 +1,20 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
 User-agent: *
 Allow: /
+
+# App routes are signed-in and carry noindex in their <head>. They are
+# disallowed here as well so crawlers never fetch a page that requires a
+# session (DESIGN.md §12.5).
+Disallow: /teacher
+Disallow: /teachers
+Disallow: /student
+Disallow: /right-now
+Disallow: /updates
+Disallow: /cr
+Disallow: /admin
+Disallow: /shop
+Disallow: /settings
+Disallow: /feedback
+Disallow: /auth
+Disallow: /reset-password
+
+Sitemap: https://campus-path-chi.vercel.app/sitemap.xml

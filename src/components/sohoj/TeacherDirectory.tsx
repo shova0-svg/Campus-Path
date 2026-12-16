@@ -337,12 +337,18 @@ function TeacherCard({
 
       {/* The whole card opens the detail sheet, so the whole card is the
           target rather than one small button. The overlay sits under the
-          visible controls, which stay above it. */}
+          visible controls, which stay above it.
+
+          It is not in the tab order: the card already has a visible
+          "বিস্তারিত" button that opens the same sheet, and the overlay's
+          focus ring would be drawn underneath the card content, where the
+          keyboard user cannot see it. */}
       <button
         type="button"
         onClick={onOpen}
+        tabIndex={-1}
+        aria-hidden="true"
         className="absolute inset-0 z-0 rounded-2xl"
-        aria-label={`Open details for ${teacher.name}`}
       />
       <div className="relative z-10 flex shrink-0 flex-col items-end gap-1 self-start">
         <button

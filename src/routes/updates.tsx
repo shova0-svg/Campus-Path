@@ -38,16 +38,46 @@ function UpdatesPage() {
     return UPDATE_TYPES.filter((t) => present.has(t.id));
   }, [updates]);
 
+  // On a desktop the list sits on the left and the selected update opens in a
+  // reading pane on the right (DESIGN.md §11.8). The phone keeps one column.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = shown.find((u) => u.id === selectedId) ?? shown[0] ?? null;
+
+  const renderCard = (u: (typeof shown)[number], compact: boolean) => (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span
+          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${u.urgent ? "bg-destructive/15 text-destructive" : "bg-primary-soft text-primary"}`}
+        >
+          {u.urgent && <Zap className="mr-1 inline size-3" />}
+          {UPDATE_TYPES.find((t) => t.id === u.type)?.label ?? u.type}
+        </span>
+        <span className="text-[10px] text-muted-foreground">{dateLabel(u.eventDate)}</span>
+      </div>
+      <p className={`whitespace-pre-wrap font-semibold ${compact ? "text-sm" : "text-base"}`}>
+        {u.title}
+      </p>
+      {u.body ? (
+        <p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
+          {u.body}
+        </p>
+      ) : null}
+      {u.subjectCode ? (
+        <p className="font-mono text-[10px] text-muted-foreground">{u.subjectCode}</p>
+      ) : null}
+    </div>
+  );
+
   return (
     <PageFrame>
-      <main className="w-full space-y-4">
+      <div className="w-full space-y-4">
         <div className="flex items-center justify-between">
           <Button variant="ghost" size="sm" asChild className="-ml-2 text-muted-foreground">
             <Link to="/">
               <ArrowLeft /> Home
             </Link>
           </Button>
-          <span className="text-xs font-semibold text-primary">Class Updates / ক্লাস আপডেট</span>
+          <h1 className="text-xs font-semibold text-primary">Class Updates / ক্লাস আপডেট</h1>
         </div>
 
         {!profile ? (
@@ -81,41 +111,56 @@ function UpdatesPage() {
                 Updates are not available yet / এখনো কোনো আপডেট নেই।
               </p>
             ) : (
-              <ul className="space-y-2">
-                {shown.map((u) => (
-                  <li
-                    key={u.id}
-                    className="rounded-2xl border border-border bg-card p-3.5 shadow-[var(--shadow-card)]"
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${u.urgent ? "bg-destructive/15 text-destructive" : "bg-primary-soft text-primary"}`}
-                      >
-                        {u.urgent && <Zap className="mr-1 inline size-3" />}
-                        {UPDATE_TYPES.find((t) => t.id === u.type)?.label ?? u.type}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground">
-                        {dateLabel(u.eventDate)}
-                      </span>
+              <>
+                {/* The phone list. */}
+                <ul className="space-y-2 lg:hidden">
+                  {shown.map((u) => (
+                    <li
+                      key={u.id}
+                      className="rounded-2xl border border-border bg-card p-3.5 shadow-[var(--shadow-card)]"
+                    >
+                      {renderCard(u, true)}
+                    </li>
+                  ))}
+                </ul>
+
+                {/* The desktop two-pane: list left, reading pane right. */}
+                <div className="hidden gap-5 lg:flex">
+                  <ul className="w-[340px] shrink-0 space-y-2">
+                    {shown.map((u) => (
+                      <li key={u.id}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedId(u.id)}
+                          aria-current={selected?.id === u.id ? "true" : undefined}
+                          className={`w-full rounded-2xl border bg-card p-3.5 text-left shadow-[var(--shadow-card)] transition-colors ${
+                            selected?.id === u.id
+                              ? "border-primary ring-1 ring-primary/30"
+                              : "border-border hover:border-primary/40"
+                          }`}
+                        >
+                          {renderCard(u, true)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <article className="min-w-0 flex-1">
+                    <div className="sticky top-28 rounded-3xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
+                      {selected ? (
+                        renderCard(selected, false)
+                      ) : (
+                        <p className="text-sm text-muted-foreground">
+                          Select an update to read it / একটি আপডেট বেছে নিন।
+                        </p>
+                      )}
                     </div>
-                    <p className="mt-1.5 whitespace-pre-wrap text-sm font-semibold">{u.title}</p>
-                    {u.body && (
-                      <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">
-                        {u.body}
-                      </p>
-                    )}
-                    {u.subjectCode && (
-                      <p className="mt-1 font-mono text-[10px] text-muted-foreground">
-                        {u.subjectCode}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                  </article>
+                </div>
+              </>
             )}
           </>
         )}
-      </main>
+      </div>
     </PageFrame>
   );
 }

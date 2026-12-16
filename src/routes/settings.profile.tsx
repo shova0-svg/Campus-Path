@@ -40,10 +40,13 @@ function EditProfilePage() {
   const [saved, setSaved] = useState(false);
   const [uploading, setUploading] = useState(false);
 
+  // The user id, not the user object, so a re-created identity object cannot
+  // re-trigger the load.
+  const userId = user?.id ?? "";
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     let active = true;
-    void loadAccountProfile(user.id).then((row) => {
+    void loadAccountProfile(userId).then((row) => {
       if (!active) return;
       setName(row.displayName);
       setPhone(row.phone);
@@ -52,7 +55,7 @@ function EditProfilePage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [userId]);
 
   async function handleUpload(file: File | undefined) {
     if (!file || !user) return;
