@@ -10,10 +10,12 @@ interface Tab {
   id: BottomTabId;
   labelKey: TranslationKey;
   /**
-   * Optional fuller accessible name, used only when the visible label is too
-   * terse to stand alone ("AI" → "Ask Campus AI").
+   * Optional tooltip for a tab whose visible label is too terse to stand
+   * alone ("AI"). It is a tooltip only: an `aria-label` here would replace
+   * the accessible name with text that does not contain the visible word,
+   * which is the axe `label-content-name-mismatch` rule.
    */
-  ariaLabelKey?: TranslationKey;
+  titleKey?: TranslationKey;
   icon: typeof House;
   /** Opens a panel over the current screen instead of navigating. */
   opensPanel?: boolean;
@@ -21,10 +23,10 @@ interface Tab {
 
 const TABS: Tab[] = [
   { id: "home", labelKey: "navHome", icon: House },
-  { id: "ai", labelKey: "navAi", ariaLabelKey: "askAi", icon: Sparkles, opensPanel: true },
+  { id: "ai", labelKey: "navAi", titleKey: "askAi", icon: Sparkles, opensPanel: true },
   { id: "shop", labelKey: "navShop", icon: Store },
   { id: "cr", labelKey: "navCr", icon: ClipboardCheck },
-  { id: "profile", labelKey: "navProfile", ariaLabelKey: "account", icon: UserRound },
+  { id: "profile", labelKey: "navProfile", icon: UserRound },
   {
     id: "admin",
     labelKey: "navAdmin",
@@ -84,9 +86,12 @@ export function BottomTabBar({ active, isAdmin, isCr, onSelect }: Props) {
                   type="button"
                   // The visible label is the accessible name. An `aria-label` that
                   // merely repeats it duplicates the visible text and trips the axe
-                  // `label-content-name-mismatch` rule, so only the tabs whose
-                  // visible word is too terse to stand alone carry one.
-                  aria-label={tab.ariaLabelKey ? t(tab.ariaLabelKey) : undefined}
+                  // `label-content-name-mismatch` rule; an `aria-label` that does
+                  // not repeat it (a fuller "Ask Campus AI" for a visible "AI")
+                  // is just as bad, because the visible word must be part of the
+                  // accessible name. A tab whose visible word is too terse gets a
+                  // `title` tooltip instead, which leaves the name untouched.
+                  title={tab.titleKey ? t(tab.titleKey) : undefined}
                   // A panel opens over the current screen, so it is never "the current
                   // page" — marking it current made a screen reader announce a page that
                   // did not change.
