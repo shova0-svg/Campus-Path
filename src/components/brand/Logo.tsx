@@ -6,6 +6,12 @@ interface Props {
   size?: number;
   className?: string;
   showTagline?: boolean;
+  /**
+   * Marks the mark as decorative. Use it whenever the wordmark is already in
+   * the surrounding text — a screen reader would otherwise read "Campus Path"
+   * twice.
+   */
+  decorative?: boolean;
 }
 
 /**
@@ -13,12 +19,20 @@ interface Props {
  * wordmark inherits light/dark colors. The fixed-color horizontal SVG is only
  * for light-background print/share use (README, og:image), never the app UI.
  */
-export function Logo({ variant = "full", size = 40, className, showTagline = false }: Props) {
+export function Logo({
+  variant = "full",
+  size = 40,
+  className,
+  showTagline = false,
+  decorative = false,
+}: Props) {
+  const alt = decorative ? "" : "Campus Path";
+
   if (variant === "icon") {
     return (
       <img
         src="/brand/campus-path-icon.svg"
-        alt="Campus Path"
+        alt={alt}
         width={size}
         height={size}
         className={cn("shrink-0", className)}
@@ -30,7 +44,7 @@ export function Logo({ variant = "full", size = 40, className, showTagline = fal
     <span className={cn("inline-flex items-center gap-2.5", className)} aria-label="Campus Path">
       <img
         src="/brand/campus-path-icon.svg"
-        alt="Campus Path"
+        alt={alt}
         width={size}
         height={size}
         className="shrink-0"
