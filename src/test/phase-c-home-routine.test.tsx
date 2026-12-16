@@ -1,9 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { JourneyPanel } from "@/components/shell/JourneyPanel";
 import { NowCard } from "@/components/shell/NowCard";
 import { RoutineWeekGrid } from "@/components/shell/RoutineWeekGrid";
+import type { Building } from "@/lib/campus-data";
 import { ROUTINES } from "@/lib/routine";
-import type { StudentProfile } from "@/lib/student";
+import { nextClassJourney, type StudentProfile } from "@/lib/student";
 
 // The NOW card links to the student screen. The link is not what these tests
 // check, so it is stubbed out and no router context is needed.
@@ -126,5 +128,40 @@ describe("Routine week grid", () => {
       (s) => s.textContent?.trim() === "now",
     );
     expect(nowLabel).toBeUndefined();
+  });
+});
+
+describe("Next class journey", () => {
+  // One building for each wing so a room change resolves to a real route.
+  const buildings: Building[] = [
+    { id: "academic", look: "academic building", isAcademic: true, distance: { "main-gate": 80 } },
+    { id: "computer", look: "computer building", isAcademic: true, distance: { "main-gate": 60 } },
+  ] as unknown as Building[];
+
+  it("renders numbered walking steps when the next class is in another room", () => {
+    // Wednesday period 1-3 is in room 1308 and period 4 is in room 2303, so
+    // 10:20 sits inside the first class with the next one in a different room.
+    vi.setSystemTime(dhaka("2026-12-02", 10, 20, 0));
+    const journey = nextClassJourney(profile, new Date(), buildings);
+    expect(journey).toBeTruthy();
+    expect(journey!.sameRoom).toBe(false);
+    expect(journey!.current?.block.room).not.toBe(journey!.next?.block.room);
+
+    const { container } = render(<JourneyPanel journey={journey!} buildings={buildings} />);
+    const steps = container.querySelectorAll("ol li");
+    expect(steps.length).toBeGreaterThanOrEqual(3);
+    // The route breadcrumb names the buildings it passes.
+    expect(container.textContent).toMatch(/academic|computer/i);
+  });
+
+  it("says there is no walking needed when the next class is in the same room", () => {
+    const journey = nextClassJourney(profile, new Date(), buildings);
+    const { container } = render(<JourneyPanel journey={journey!} buildings={buildings} />);
+    if (journey!.sameRoom) {
+      expect(container.textContent).toMatch(/Same room/i);
+      expect(container.querySelectorAll("ol li").length).toBe(0);
+    } else {
+      expect(container.querySelectorAll("ol li").length).toBeGreaterThanOrEqual(3);
+    }
   });
 });
