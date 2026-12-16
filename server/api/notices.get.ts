@@ -22,7 +22,16 @@ function getHtml(url: string, redirects = 0): Promise<string> {
         if (status >= 300 && status < 400 && response.headers.location) {
           response.resume();
           if (redirects >= 3) return reject(new Error("Too many redirects"));
-          return resolve(getHtml(new URL(response.headers.location, url).href, redirects + 1));
+          let next: string;
+          try {
+            next = new URL(response.headers.location, url).href;
+          } catch {
+            return reject(new Error("Invalid redirect target"));
+          }
+          // The allowlist has to hold for every hop: a public URL can 302 to a
+          // private one, so validating only the first request is not enough.
+          if (!isSafeNoticeUrl(next)) return reject(new Error("Redirect target not allowed"));
+          return resolve(getHtml(next, redirects + 1));
         }
         if (status !== 200) {
           response.resume();

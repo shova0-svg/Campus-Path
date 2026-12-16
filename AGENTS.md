@@ -16,8 +16,7 @@ Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
 connected, `send_message` asks Lovable to do it; otherwise ask the user to
 use the editor.
 
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
+- **Database.** Do not add or edit `supabase/migrations/`. Ask Lovable to change the schema.
 - **Generated files.** Do not edit a file whose header says it is automatically
   generated.
 - **Lint.** `npm run lint` must exit 0. `src/integrations/supabase/**` is excluded from the
@@ -215,9 +214,9 @@ use the editor.
   product to be `'available'`, so reporting an active listing was rejected by RLS. Fixed by
   `supabase/migrations/20261128000002_shop_active_status_audit_fixes.sql`.
 - **Both migrations are applied** to the linked project `trdefthkfdnchbgshgvk` (production).
-  Local = remote = **39** migrations. The old Lovable backend (`fyubfnydikyrlsifuwmr`) is **not**
-  the live one; a local `.env` now points at `trdefthkfdnchbgshgvk` and the previous values are kept in
-  `.env.bak.lovable-project`. `.env` is **not tracked** — copy `.env.example` to `.env` and fill it in.
+  Local = remote = **46** migrations. The old Lovable backend (`fyubfnydikyrlsifuwmr`) is **not**
+  the live one; a local `.env` points at `trdefthkfdnchbgshgvk`.
+  `.env` is **not tracked** — copy `.env.example` to `.env` and fill it in.
 - **Live verification (10/10 PASS)** against the real PostgREST API with two signed-in accounts:
   listing create, request create on an `'active'` product, view counter 0 → 1, report insert,
   seller-cannot-report-own (403), seller accept (200), product → `reserved`, seller complete (200),
@@ -497,7 +496,7 @@ src/
     sohoj/shop/      ProductCard, ShopImage
     brand/           Logo.tsx
   hooks/             use-auth, use-admin-role, use-cr-role, use-class-updates,
-                     use-notices, use-connectivity, use-mobile
+                     use-notices, use-connectivity
   lib/               Pure logic + repos
   data/              rpi-cst-routines.ts (single source of truth), rpi-teachers.json,
                      teacher-aliases.ts
@@ -511,11 +510,11 @@ scripts/             seed-supabase.ts, generate-icons.mjs, teacher scrape helper
 public/              sw.js, manifest.webmanifest, icons/, brand/, sounds/
 ```
 
-`drizzle/` is a Lovable scaffold only: `drizzle/schema.ts` is intentionally blank and `drizzle/migrations/` holds a single `profiles` migration. **The live schema is `supabase/migrations/`.**
+**The live schema is `supabase/migrations/`.**
 
 ### Routes
 
-`/` (home + lazy AdminPanel dialog + Ask AI) · `/auth` · `/reset-password` · `/student` (journey + reminders) · `/teachers` · `/updates` · `/cr` · `/right-now` (live classes) · `/settings` · `/shop` · `/shop/$productId` · `/shop/new` · `/shop/my` · `/shop/wishlist` · `/shop/requests` · `/shop/inbox`
+`/` (home + lazy AdminPanel dialog + Ask AI) · `/auth` · `/reset-password` · `/student` (journey + reminders) · `/teachers` · `/updates` · `/cr` · `/right-now` (live classes) · `/settings` · `/settings/about` · `/settings/appearance` · `/settings/class` · `/settings/notifications` · `/settings/profile` · `/shop` · `/shop/$productId` · `/shop/new` · `/shop/my` · `/shop/wishlist` · `/shop/requests` · `/shop/inbox`
 
 There is **no `/admin` route** (the admin panel is a dialog inside `/`). `/shop/my` is the seller dashboard — restored, but with **no seller-profile setup step** (that model stays deleted since `b179ac1`).
 
@@ -593,7 +592,7 @@ Server / Edge secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_PUBLISHABL
 >
 > No output means the branch and the database agree.
 
-**After any app-shell change:** bump the cache name in `public/sw.js` (`const CACHE = "campus-path-v16"` → next). Currently **v16**.
+**After any app-shell change:** bump the cache name in `public/sw.js` (`const CACHE = "campus-path-v18"` → next). Currently **v18**.
 
 <!-- AGENT-SKILLS:BEGIN -->
 
