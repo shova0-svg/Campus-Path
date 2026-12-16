@@ -111,7 +111,7 @@ export function PlacesSheetBody({
           <LocateFixed className="size-4 text-emerald" /> Where are you now?
         </p>
         <p className="font-bangla text-[11px] text-muted-foreground">আপনি এখন কোথায়?</p>
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <Select
             value={startBuildingId ? `b:${startBuildingId}` : startId}
             onValueChange={onChangeStart}
@@ -163,7 +163,9 @@ export function PlacesSheetBody({
             className="h-13 rounded-2xl border-border bg-card pl-12 text-base focus-visible:shadow-[var(--shadow-glow)]"
           />
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+        {/* `min-w-0` on the scroller so the chip row scrolls inside it
+            instead of stretching the sheet. */}
+        <div className="flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
           {FILTERS.map((f) => (
             <Button
               key={f.id}
@@ -180,7 +182,7 @@ export function PlacesSheetBody({
 
       {/* Results */}
       <section>
-        <div className="mb-2 flex items-baseline justify-between px-1">
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-1">
           <h2 className="text-base font-semibold">
             {showBuildings ? "Buildings" : "Destinations"}
           </h2>
@@ -190,7 +192,11 @@ export function PlacesSheetBody({
         </div>
 
         {showBuildings ? (
-          <div className="grid gap-2">
+          /* `minmax(0, 1fr)`: a grid track sizes itself to its content's
+             min-content width by default, which made the building rows
+             wider than a narrow sheet and pushed their right edge off the
+             screen. */
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
             {buildings.map((b) => {
               const inBuilding = locations.filter((l) => l.buildingId === b.id);
               const floors = new Set(inBuilding.map((l) => l.floor)).size;
@@ -243,7 +249,7 @@ export function PlacesSheetBody({
                     {group.list.length}
                   </span>
                 </div>
-                <ul className="grid gap-2">
+                <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
                   {group.list.map((loc) => {
                     const Icon = CATEGORY_ICON[loc.category];
                     return (

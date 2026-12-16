@@ -47,6 +47,11 @@ const PlacesSheetBody = lazy(() =>
     default: m.PlacesSheetBody,
   })),
 );
+const MapSheetBody = lazy(() =>
+  import("@/components/shell/sheets/MapSheetBody").then((m) => ({
+    default: m.MapSheetBody,
+  })),
+);
 import {
   addInstituteAdmin,
   deleteBuilding,
@@ -750,6 +755,20 @@ export function HomeRoute() {
             onScan={() => setQrOpen(true)}
             onSelectLocation={openLocation}
           />
+        </DetailSheet>
+
+        {/* The campus map. Only the institutes that have a drawn map get one;
+            the others fall back to the Google map embed the campus link
+            points at, which is the same fallback `CampusMap` uses. */}
+        <DetailSheet
+          open={openPanel === "map"}
+          onOpenChange={(o) => !o && closeSheet()}
+          title="ক্যাম্পাস ম্যাপ / Campus map"
+          // The campus map is a wide drawing, so the panel is wider than the
+          // default one a list or a form gets.
+          sheetWidth="sm:max-w-[560px]"
+        >
+          <MapSheetBody institute={institute} buildings={buildings} locations={locations} />
         </DetailSheet>
 
         <QrScannerDialog open={qrOpen} onOpenChange={setQrOpen} onDetected={handleQrDetected} />

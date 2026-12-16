@@ -8,6 +8,13 @@ interface Props {
   title: ReactNode;
   /** The sheet body. It is rendered only while the sheet is open. */
   children: ReactNode;
+  /**
+   * The width of the side panel on a laptop and wider.
+   *
+   * The default suits a list or a form. A panel that holds something wide —
+   * the campus map — asks for more room.
+   */
+  sheetWidth?: string;
 }
 
 /**
@@ -18,7 +25,13 @@ interface Props {
  * The body is passed in already lazily loaded by the caller, so the Home
  * route bundle stays small.
  */
-export function DetailSheet({ open, onOpenChange, title, children }: Props) {
+export function DetailSheet({
+  open,
+  onOpenChange,
+  title,
+  children,
+  sheetWidth = "sm:max-w-[480px]",
+}: Props) {
   if (!open) return null;
 
   return (
@@ -26,7 +39,7 @@ export function DetailSheet({ open, onOpenChange, title, children }: Props) {
       open={open}
       onOpenChange={onOpenChange}
       title={title}
-      sheetWidth="sm:max-w-[480px]"
+      sheetWidth={sheetWidth}
       className="max-h-[85vh] overflow-y-auto"
     >
       <Suspense fallback={<SheetSkeleton />}>{children}</Suspense>

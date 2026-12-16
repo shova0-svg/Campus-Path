@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
  * The Home panel routing and the alert strip.
  *
  * The open sheet lives in the URL as a `?panel=` search param, so the phone
- * Back button closes the sheet and a panel can be shared. Only the four known
+ * Back button closes the sheet and a panel can be shared. Only the known
  * panels are accepted.
  */
 
@@ -26,8 +26,8 @@ import { isPanelId, PANEL_IDS, validateHomeSearch } from "@/lib/home-panels";
 import { summarizeForBanner, type ClassUpdate } from "@/lib/class-updates";
 
 describe("the ?panel= search param", () => {
-  it("accepts the four known panels", () => {
-    expect(PANEL_IDS).toEqual(["journey", "live", "notices", "places"]);
+  it("accepts the known panels", () => {
+    expect(PANEL_IDS).toEqual(["journey", "live", "notices", "places", "map"]);
     for (const panel of PANEL_IDS) {
       expect(validateHomeSearch({ panel })).toEqual({ panel });
     }
@@ -51,6 +51,7 @@ describe("the ?panel= search param", () => {
 
   it("names only the known panels", () => {
     expect(isPanelId("live")).toBe(true);
+    expect(isPanelId("map")).toBe(true);
     expect(isPanelId("admin")).toBe(false);
     expect(isPanelId(undefined)).toBe(false);
   });
