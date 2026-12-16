@@ -2,9 +2,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { AppSidebar } from "@/components/shell/AppSidebar";
 import { AppTopBar } from "@/components/shell/AppTopBar";
+import { AskCampusAi } from "@/components/sohoj/AskCampusAi";
 import { BottomTabBar, type BottomTabId } from "@/components/sohoj/BottomTabBar";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useShellViewport } from "@/hooks/use-shell-viewport";
+import { currentShopInstitute } from "@/lib/shop-scope";
 import { safeGet, safeSet } from "@/lib/storage";
 
 const SIDEBAR_COLLAPSED_KEY = "campus-path-sidebar-collapsed-v1";
@@ -111,6 +113,11 @@ export function AppShell({ children, activeTab, onTabSelect, isAdmin, isCr, onAc
       {showBottomBar && (
         <BottomTabBar active={activeTab} isAdmin={isAdmin} isCr={isCr} onSelect={onTabSelect} />
       )}
+
+      {/* Mounted here, not on a screen: the AI tab is in the shell, so the drawer has
+          to exist on every signed-in route. The server reads the student's own
+          institute, so a tag written by the AI feedback call lands in the right one. */}
+      <AskCampusAi instituteId={currentShopInstitute()} />
     </div>
   );
 }

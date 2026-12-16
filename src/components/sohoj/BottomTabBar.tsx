@@ -1,25 +1,33 @@
 import { useEffect, useState } from "react";
-import { ClipboardCheck, House, MessageSquare, ShieldCheck, Store, UserRound } from "lucide-react";
+import { ClipboardCheck, House, ShieldCheck, Sparkles, Store, UserRound } from "lucide-react";
 import { usePreferences } from "@/hooks/use-preferences";
 import type { TranslationKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-export type BottomTabId = "home" | "feedback" | "shop" | "cr" | "profile" | "admin";
+export type BottomTabId = "home" | "ai" | "shop" | "cr" | "profile" | "admin";
 
 interface Tab {
   id: BottomTabId;
   labelKey: TranslationKey;
   ariaLabelKey: TranslationKey;
   icon: typeof House;
+  /** Opens a panel over the current screen instead of navigating. */
+  opensPanel?: boolean;
 }
 
 const TABS: Tab[] = [
   { id: "home", labelKey: "navHome", ariaLabelKey: "navHome", icon: House },
-  { id: "feedback", labelKey: "navFeedback", ariaLabelKey: "sendFeedback", icon: MessageSquare },
+  { id: "ai", labelKey: "navAi", ariaLabelKey: "askAi", icon: Sparkles, opensPanel: true },
   { id: "shop", labelKey: "navShop", ariaLabelKey: "navShop", icon: Store },
   { id: "cr", labelKey: "navCr", ariaLabelKey: "navCr", icon: ClipboardCheck },
   { id: "profile", labelKey: "navProfile", ariaLabelKey: "account", icon: UserRound },
-  { id: "admin", labelKey: "navAdmin", ariaLabelKey: "navAdmin", icon: ShieldCheck },
+  {
+    id: "admin",
+    labelKey: "navAdmin",
+    ariaLabelKey: "navAdmin",
+    icon: ShieldCheck,
+    opensPanel: true,
+  },
 ];
 
 interface Props {
@@ -72,7 +80,10 @@ export function BottomTabBar({ active, isAdmin, isCr, onSelect }: Props) {
                 <button
                   type="button"
                   aria-label={t(tab.ariaLabelKey)}
-                  aria-current={selected ? "page" : undefined}
+                  // A panel opens over the current screen, so it is never "the current
+                  // page" — marking it current made a screen reader announce a page that
+                  // did not change.
+                  aria-current={selected && !tab.opensPanel ? "page" : undefined}
                   onClick={() => onSelect(tab.id)}
                   className={cn(
                     "flex w-full min-w-0 flex-col items-center gap-0.5 rounded-2xl px-0.5 py-2 text-[9px] font-semibold transition-all active:scale-[0.96] sm:px-1 sm:text-[10px]",

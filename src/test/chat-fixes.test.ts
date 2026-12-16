@@ -109,10 +109,18 @@ describe("chat UI invariants", () => {
 
   it("has exactly one close button and the updated bilingual disclaimer", () => {
     expect(source.match(/aria-label="Close chat"/g)).toHaveLength(1);
-    expect(source).toContain("[&>button]:hidden");
     expect(source).toContain("General answers can be wrong");
     expect(source.replace(/\s+/g, " ")).toContain("সাধারণ উত্তরে ভুল থাকতে পারে");
     expect(source).not.toContain("Answers come only from Campus Path data");
+  });
+
+  // The Drawer is sized by a class, never an inline height: vaul repositions the drawer
+  // by writing `height`/`bottom` onto the content element when the keyboard opens, and
+  // an inline height wins that argument — leaving the composer under the keyboard.
+  it("leaves the drawer height to the class so vaul can lift it above the keyboard", () => {
+    expect(source).toContain("<DrawerContent");
+    expect(source).not.toMatch(/<DrawerContent[^>]*style=/);
+    expect(source).not.toContain("maxHeight:");
   });
 
   it("renders math as plain text without raw HTML", () => {
