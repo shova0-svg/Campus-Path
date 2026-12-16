@@ -66,6 +66,8 @@ const VIEWPORTS = requested.length ? requested : ALL_VIEWPORTS;
 const SCREENS = [
   { id: "landing", path: "/", auth: false },
   { id: "auth-signin", path: "/auth", auth: false },
+  { id: "privacy", path: "/privacy", auth: false },
+  { id: "terms", path: "/terms", auth: false },
   { id: "home", path: "/", auth: true },
   { id: "right-now", path: "/right-now", auth: true },
   { id: "teachers", path: "/teachers", auth: true },

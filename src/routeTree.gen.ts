@@ -12,12 +12,14 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CrRouteImport } from './routes/cr'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RightNowRouteImport } from './routes/right-now'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as StudentRouteImport } from './routes/student'
 import { Route as TeachersRouteImport } from './routes/teachers'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as UpdatesRouteImport } from './routes/updates'
 import { Route as SettingsAboutRouteImport } from './routes/settings.about'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
@@ -45,6 +47,11 @@ const AuthRoute = AuthRouteImport.update({
 const CrRoute = CrRouteImport.update({
   id: '/cr',
   path: '/cr',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -75,6 +82,11 @@ const StudentRoute = StudentRouteImport.update({
 const TeachersRoute = TeachersRouteImport.update({
   id: '/teachers',
   path: '/teachers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UpdatesRoute = UpdatesRouteImport.update({
@@ -147,12 +159,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/cr': typeof CrRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/right-now': typeof RightNowRoute
   '/settings': typeof SettingsRouteWithChildren
   '/shop': typeof ShopRouteWithChildren
   '/student': typeof StudentRoute
   '/teachers': typeof TeachersRoute
+  '/terms': typeof TermsRoute
   '/updates': typeof UpdatesRoute
   '/settings/about': typeof SettingsAboutRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
@@ -171,11 +185,13 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/cr': typeof CrRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/right-now': typeof RightNowRoute
   '/settings': typeof SettingsRouteWithChildren
   '/student': typeof StudentRoute
   '/teachers': typeof TeachersRoute
+  '/terms': typeof TermsRoute
   '/updates': typeof UpdatesRoute
   '/settings/about': typeof SettingsAboutRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
@@ -195,12 +211,14 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/cr': typeof CrRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/right-now': typeof RightNowRoute
   '/settings': typeof SettingsRouteWithChildren
   '/shop': typeof ShopRouteWithChildren
   '/student': typeof StudentRoute
   '/teachers': typeof TeachersRoute
+  '/terms': typeof TermsRoute
   '/updates': typeof UpdatesRoute
   '/settings/about': typeof SettingsAboutRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
@@ -221,12 +239,14 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/cr'
+    | '/privacy'
     | '/reset-password'
     | '/right-now'
     | '/settings'
     | '/shop'
     | '/student'
     | '/teachers'
+    | '/terms'
     | '/updates'
     | '/settings/about'
     | '/settings/appearance'
@@ -245,11 +265,13 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/cr'
+    | '/privacy'
     | '/reset-password'
     | '/right-now'
     | '/settings'
     | '/student'
     | '/teachers'
+    | '/terms'
     | '/updates'
     | '/settings/about'
     | '/settings/appearance'
@@ -268,12 +290,14 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/cr'
+    | '/privacy'
     | '/reset-password'
     | '/right-now'
     | '/settings'
     | '/shop'
     | '/student'
     | '/teachers'
+    | '/terms'
     | '/updates'
     | '/settings/about'
     | '/settings/appearance'
@@ -293,12 +317,14 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
   CrRoute: typeof CrRoute
+  PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RightNowRoute: typeof RightNowRoute
   SettingsRoute: typeof SettingsRouteWithChildren
   ShopRoute: typeof ShopRouteWithChildren
   StudentRoute: typeof StudentRoute
   TeachersRoute: typeof TeachersRoute
+  TermsRoute: typeof TermsRoute
   UpdatesRoute: typeof UpdatesRoute
 }
 
@@ -323,6 +349,13 @@ declare module '@tanstack/react-router' {
       path: '/cr'
       fullPath: '/cr'
       preLoaderRoute: typeof CrRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -365,6 +398,13 @@ declare module '@tanstack/react-router' {
       path: '/teachers'
       fullPath: '/teachers'
       preLoaderRoute: typeof TeachersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/updates': {
@@ -507,12 +547,14 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
   CrRoute: CrRoute,
+  PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RightNowRoute: RightNowRoute,
   SettingsRoute: SettingsRouteWithChildren,
   ShopRoute: ShopRouteWithChildren,
   StudentRoute: StudentRoute,
   TeachersRoute: TeachersRoute,
+  TermsRoute: TermsRoute,
   UpdatesRoute: UpdatesRoute,
 }
 export const routeTree = rootRouteImport
