@@ -327,7 +327,7 @@ The seller-listing functions that used to sit here are **no longer dead** — `/
 | ~~`listIncomingRequests`~~                                                                                                                   | `src/lib/repo/shopRequests.ts:87` | **Now used** by `/shop/my` (bug B2 fixed)            |
 | `ShopProfile`, `ShopProfileInput`, `validateShopProfile`, `SHOP_STATUS_TABS`, `statusLabel`, `statusForQuantity`, `canRelist`, `SAFETY_NOTE` | `src/lib/shop.ts`                 | Pure helpers for the deleted seller flow             |
 | `ShopProfileRow`, `imageUrl` alias, `compressImage` alias                                                                                    | `src/lib/repo/shop.ts`            | Deprecated aliases kept "for existing callers"       |
-| `drizzle/schema.ts` + `drizzle/migrations/`                                                                                                  | repo root                         | Lovable scaffold; blank schema, one unused migration |
+| `drizzle/schema.ts` + `drizzle/migrations/`                                                                                                  | repo root                         | **Removed 2026-12-16** — Lovable scaffold, blank schema, one unused migration |
 
 ---
 

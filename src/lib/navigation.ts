@@ -71,7 +71,6 @@ export const NAV_GROUPS: NavGroup[] = [
         labelKey: "navFeedback",
         icon: MessageSquare,
         action: "feedback",
-        inBottomBar: true,
       },
     ],
   },
@@ -92,9 +91,9 @@ export const NAV_GROUPS: NavGroup[] = [
 /**
  * The phone bottom bar.
  *
- * Feedback is included because it is the only route to report a problem, but
- * admins get a sixth tab (Admin), which is tight at 390px — hence the
- * open question OQ-6 in DESIGN.md.
+ * Feedback is deliberately left out: it opens a dialog rather than going
+ * anywhere, and the bar now carries the AI drawer instead. It stays reachable
+ * from the sidebar, the account centre and the error screens.
  */
 export function isNavItemVisible(
   item: NavItem,

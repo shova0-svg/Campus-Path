@@ -160,6 +160,8 @@ const en = {
   navCr: "CR",
   navProfile: "Profile",
   navAdmin: "Admin",
+  navAi: "AI",
+  askAi: "Ask Campus AI",
 
   // App shell navigation (sidebar groups, rail, top bar)
   navMain: "Main",
@@ -319,6 +321,8 @@ const bn: Record<TranslationKey, string> = {
   navCr: "সিআর",
   navProfile: "প্রোফাইল",
   navAdmin: "অ্যাডমিন",
+  navAi: "এআই",
+  askAi: "ক্যাম্পাস এআই জিজ্ঞাসা করুন",
 
   navMain: "প্রধান",
   navUpdates: "আপডেট",

@@ -16,8 +16,7 @@ Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
 connected, `send_message` asks Lovable to do it; otherwise ask the user to
 use the editor.
 
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
+- **Database.** Do not add or edit `supabase/migrations/`. Ask Lovable to change the schema.
 - **Generated files.** Do not edit a file whose header says it is automatically
   generated.
 - **Lint.** `npm run lint` must exit 0. `src/integrations/supabase/**` is excluded from the
@@ -137,6 +136,33 @@ use the editor.
 - Live config uses a user-supplied Groq free key: primary `openai/gpt-oss-20b`, fallback `qwen/qwen3.8-27b`. Groq's free tier allows 200k tokens/model/day — repeated audits exhausted both models on 26 Nov 2026, so live calls returned the structured busy error until the quota reset; switch `AI_MODEL` in Supabase Secrets to any available tool-capable model to resume. Do not paste keys into the repo or docs.
 - Verified live before quota exhaustion: exact 4-turn sequence 4/4 (math + general + campus mode, alternating roles, no failed turns in history), fixed-clock live classes at Thu 11:07 returned Engineering Drawing/21011/2305, Python/28531/2306, Business Communication/25831, Sensor & IoT/28563/1305; Friday/Saturday no-class + next class day, midnight rollover and cross-institute isolation. Local suite: 206/206 tests pass.
 
+## Campus AI assistant quality (Phase 5)
+
+- `supabase/functions/campus-ai/prompt.ts` now owns `NOT_FOUND`, `TOOLS` and `SYSTEM_RULES` as pure exports (no Deno at module scope) so the tool schemas and the model's instructions are unit-testable. `index.ts` imports them back. Dead `BUSY` / `DAILY_LIMIT` constants were removed — the live paths use `AI_BUSY_MESSAGE` and inline `errResponse` strings.
+- `get_my_routine` now declares `mode: "day" | "now_and_next"` in its JSON schema. The `now_and_next` branch in `runTool()` was previously **unreachable** — `properties:{}` with `additionalProperties:false` meant the model could never send the argument. "next class kobe" now resolves to the current block, the next block and the next class day's first block.
+- `date-intent.ts` matching was narrowed after verifying real false positives: `kalo` (dark), `kalam` (pen), `kalondo`, `kaler` and `todayish` all matched `/kal/`/`/today/` and were read as a date, and `আজান` (call to prayer), `আজিম`, `আজগর`, `আজব` all matched `/আজ/`. Latin cues are now `\b`-bounded; Bangla cues are rejected when glued to a following Bengali letter (`U+0980–U+09FF`), with `আজকের` given its own earlier rule so "today's routine" still resolves.
+- `NOT_FOUND` is no longer a dead end: it names room number / teacher name / notice as things it can still search and gives a copy-pasteable example. The request loop matches it by identity plus a **length-bounded** miss check, so a legitimate answer containing "couldn't find" is no longer silently replaced.
+- `SYSTEM_RULES` gained a warm persona, a one-sentence self-introduction on greeting, supportive framing for stressed students, and an offer of one natural follow-up — with the grounding, safety, scope and route-whitelisting rules unchanged. `followUps(tools, mode)` returns ≤3 answerable chips derived from the tools that actually ran; the response gained an optional `suggestions: string[]`.
+- **Identity is enforced twice.** The deployed prompt had no identity rule at all, so "tell me about yourself" was answered from the provider model's own training identity — a student reported *"I'm ChatGPT, a large language model created by OpenAI"*. An `IDENTITY` block now forbids naming any product or vendor (including when a student claims to be the developer), and `claimsForeignIdentity(answer)` is a server-side backstop that swaps a leaked answer for `SELF_INTRO` — the prompt alone was not enough, because the model ignores it. The guard requires a **first-person** claim (`I'm ChatGPT`, `I am Claude`, `I was trained by OpenAI`, `আমি ChatGPT`), so legitimate answers *about* these products ("ChatGPT was created by OpenAI") are never replaced. 12 negative cases lock that in.
+- `_shared/chat-turns.ts` is a pure reducer owning the chat turn lifecycle; `AskCampusAi.tsx` is now a `useReducer` wrapper. Turns are addressed by `id` (not index) and every async continuation carries an `epoch` that `clear` bumps, so a cleared chat cannot resurrect an in-flight answer. This fixed three real bugs: retry deleted a following **user** turn and orphaned its answer (the old index filter removed slots `[i, i+1]` unconditionally), `cancel()` left the turn `pending` forever with no Retry button, and Clear mid-request re-inserted a ghost answer.
+- A11y: the transcript is `role="log"` + `aria-live="polite"` with an accessible name, the input takes focus on open, every control has a name, the offline FAB is `aria-disabled` but still opens the dialog (it used to be `disabled`, so the `title` tooltip was the only explanation and touch users saw a dead button), and Escape/Close are gated on `busy`. Source chips render a `bn-BD` date instead of a raw ISO slice.
+- `codeFromHttp` checks the body `error.code` **before** the HTTP status. The server reuses statuses — `busy` and `limit` are both 429, `disabled` and `busy` are both 503 — so the old status-first mapping told a student "Daily limit reached" when the AI was merely busy. Status is now only the fallback for a response with no usable body. `isWorthRetrying` hides Retry for `limit` / `disabled` / `unauthenticated`, where retrying cannot succeed.
+- The failure text renders **outside** the user bubble: inside it, destructive-red on the primary navy was ~2.1:1. The dialog is a centred card at ≥`sm` (it was a full-width bottom sheet at every width), the input stays draftable while a request is in flight, and the launcher is hidden while the dialog is open so it cannot read as a second control behind the overlay.
+- A synchronous `flyingRef` guards `ask()`. `busy` comes from the reducer, so it is still `false` for every caller that runs before React re-renders — a same-tick double-tap on Send sent **two** requests and charged two questions. The catch path also no longer restores the failed question into the input: the field is draftable during the wait, so that overwrote whatever the student had typed. Both have regression tests verified to fail without the fix.
+- Tests: `src/test/campus-ai-turns.test.ts` (31), `src/test/campus-ai-prompt.test.ts` (46), `src/test/campus-ai-ui.test.tsx` (44, `fireEvent` — `@testing-library/user-event` is not a dependency), `src/test/chat-fixes.test.ts` (42). The UI tests were verified to fail against the pre-fix component, and the retry regression test was verified to fail against the old index logic. Suite is 500 passing (was 344).
+- Visual check: a Playwright harness drove system Chrome at 390×844@2x and 1280×800 with the endpoint stubbed — 24/24 checks (one loading indicator, slow-message at 8s, error shown once, server reason over status, no doomed Retry, localized date, no overflow, centred desktop card). Screenshots were inspected by eye, which is how the launcher-behind-overlay and the draft-clobbering bugs were found; the automated checks could not see either.
+
+## Campus AI answer feedback (like / dislike / report)
+
+- **Own table, on purpose.** `supabase/migrations/20261216000001_ai_feedback.sql` (applied to `trdefthkfdnchbgshgvk`) adds `public.ai_feedback` instead of reusing `feedback`. `feedback` models a student writing app feedback — `rating` is 1–5 stars and `category` is one of four app buckets — so a thumbs-up written there became "★★★★★ Idea" and a thumbs-down became a genuine "Bug", indistinguishable from a real 5-star suggestion. A vote is not a rating. Additive only; nothing existing is touched.
+- Columns: `vote` (`up`/`down`, null when the student only reported), `reported` + `reason`, and the context that makes a report actionable — `question`, `answer`, `request_id`. `answer_id` is the client-side turn id (per-session, which is all dedupe needs: the transcript is not persisted).
+- `unique (user_id, answer_id)` + `upsert(..., { onConflict: "user_id,answer_id" })` so tapping a thumb five times is one vote, not five — a plain insert inflated every count. `vote` and `reported` are separate columns so reporting neither erases a vote nor implies one. `submitAiFeedback` writes **only** the columns for that call: `vote: null` leaves an existing vote alone, so a report never clears the thumb the student already gave. The upsert's `ON CONFLICT DO UPDATE` needs the **update** policy, not just insert — both exist, plus own-read and `is_institute_admin(institute_id)` admin-read.
+- `Turn` carries `question`, `requestId`, `reported`, `reportReason`; the `succeed` action stamps the question the answer replied to (without it a report said only "Wrong answer") and the first 8 chars of the server `request_id`. A new `report` action is separate from `vote` for the same reason the columns are.
+- **The thumb lights only after the write succeeds.** Dispatching first painted a confirmed vote that did not exist whenever the insert failed. The report box has Cancel, keeps the student's own words on a failed send (no retyping to retry), and stores an empty reason as empty — it used to substitute `"Wrong answer"` for a student who typed nothing.
+- Admin Panel → **AI answers** tab lists votes, reports, the reason, the Q/A text and `ref: {request_id}`. `FeedbackDialog` still uses `submitFeedback`/`listFeedback` on the old `feedback` table; the two are independent.
+- Historical AI votes written into `feedback` before this change were **not** migrated — they are still mixed into the app-feedback list.
+- Tests: 11 new UI tests + 7 new reducer tests. Each was verified to fail against the pre-fix component (reverted the optimistic vote, the close-and-wipe on failure, the missing Cancel and the fake reason → exactly the matching tests failed).
+
 ## Shop images
 
 - `src/lib/shop-image.ts` is the single URL helper: accepts storage paths, `/shop-images/...` prefixes and legacy full URLs without double-prefixing. `imageUrl()` in repo delegates to it. `ShopImage` reserves aspect ratio, shows skeleton while loading and an icon placeholder on error; used on cards, detail carousel, My Shop and seller page.
@@ -188,9 +214,9 @@ use the editor.
   product to be `'available'`, so reporting an active listing was rejected by RLS. Fixed by
   `supabase/migrations/20261128000002_shop_active_status_audit_fixes.sql`.
 - **Both migrations are applied** to the linked project `trdefthkfdnchbgshgvk` (production).
-  Local = remote = **39** migrations. The old Lovable backend (`fyubfnydikyrlsifuwmr`) is **not**
-  the live one; `.env` now points at `trdefthkfdnchbgshgvk` and the previous values are kept in
-  `.env.bak.lovable-project`.
+  Local = remote = **46** migrations. The old Lovable backend (`fyubfnydikyrlsifuwmr`) is **not**
+  the live one; a local `.env` points at `trdefthkfdnchbgshgvk`.
+  `.env` is **not tracked** — copy `.env.example` to `.env` and fill it in.
 - **Live verification (10/10 PASS)** against the real PostgREST API with two signed-in accounts:
   listing create, request create on an `'active'` product, view counter 0 → 1, report insert,
   seller-cannot-report-own (403), seller accept (200), product → `reserved`, seller complete (200),
@@ -440,7 +466,7 @@ Lint breakdown — **now clean**. `npm run lint` exits 0 with no output:
 | Rule                                   | Was         | Now | How                                                                                                                                                                                                                                                                                                          |
 | -------------------------------------- | ----------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `prettier/prettier`                    | 1280 errors | 0   | `eslint --fix` reformatted 24 hand-written files. `src/integrations/supabase/**` is excluded from this rule **only** — it is CLI-vendor code (`types.ts` is regenerated by `supabase gen types`, so formatting it is churn the next generation would undo). Every other rule still applies to that directory |
-| `prefer-const`                         | 1 error     | 0   | `supabase/functions/campus-ai/index.ts:933` — `repairNeeded` is assigned once and only read, so `const` is correct                                                                                                                                                                                           |
+| `prefer-const`                         | 1 error     | 0   | The offending `repairNeeded` variable in `supabase/functions/campus-ai/index.ts` was dead code and has since been deleted outright — see "Campus AI assistant quality (Phase 5)"                                                                                                                              |
 | `react-refresh/only-export-components` | 7 warnings  | 0   | The shadcn/ui files export a variant helper (`buttonVariants`, `badgeVariants`) or hook (`useFormField`, `useSidebar`) next to the component — the upstream shadcn layout. Scoped off for `src/components/ui/**` and `src/hooks/use-auth.tsx`                                                                |
 | `react-hooks/exhaustive-deps`          | 5 warnings  | 0   | Each effect intentionally depends on a narrow stable slice (`profile?.instituteId`, `assignment?.id`, `user?.id`) rather than the whole object, so it does not re-run on unrelated identity changes; `student.tsx` is a mount-only effect by design. Scoped off for those 5 files only                       |
 
@@ -470,7 +496,7 @@ src/
     sohoj/shop/      ProductCard, ShopImage
     brand/           Logo.tsx
   hooks/             use-auth, use-admin-role, use-cr-role, use-class-updates,
-                     use-notices, use-connectivity, use-mobile
+                     use-notices, use-connectivity
   lib/               Pure logic + repos
   data/              rpi-cst-routines.ts (single source of truth), rpi-teachers.json,
                      teacher-aliases.ts
@@ -484,11 +510,11 @@ scripts/             seed-supabase.ts, generate-icons.mjs, teacher scrape helper
 public/              sw.js, manifest.webmanifest, icons/, brand/, sounds/
 ```
 
-`drizzle/` is a Lovable scaffold only: `drizzle/schema.ts` is intentionally blank and `drizzle/migrations/` holds a single `profiles` migration. **The live schema is `supabase/migrations/`.**
+**The live schema is `supabase/migrations/`.**
 
 ### Routes
 
-`/` (home + lazy AdminPanel dialog + Ask AI) · `/auth` · `/reset-password` · `/student` (journey + reminders) · `/teachers` · `/updates` · `/cr` · `/right-now` (live classes) · `/settings` · `/shop` · `/shop/$productId` · `/shop/new` · `/shop/my` · `/shop/wishlist` · `/shop/requests` · `/shop/inbox`
+`/` (home + lazy AdminPanel dialog + Ask AI) · `/auth` · `/reset-password` · `/student` (journey + reminders) · `/teachers` · `/updates` · `/cr` · `/right-now` (live classes) · `/settings` · `/settings/about` · `/settings/appearance` · `/settings/class` · `/settings/notifications` · `/settings/profile` · `/shop` · `/shop/$productId` · `/shop/new` · `/shop/my` · `/shop/wishlist` · `/shop/requests` · `/shop/inbox`
 
 There is **no `/admin` route** (the admin panel is a dialog inside `/`). `/shop/my` is the seller dashboard — restored, but with **no seller-profile setup step** (that model stays deleted since `b179ac1`).
 
@@ -524,11 +550,24 @@ Pure logic lives in `src/lib/*.ts` (no network, no UI); all DB calls live in `sr
 
 ### Environment variables (NAMES ONLY)
 
-Client (`.env`, must be `VITE_`-prefixed): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`, `VITE_VAPID_PUBLIC_KEY`, `VITE_AI_ENABLED`, `VITE_ROUTINE_OCR_URL`.
+Client (local `.env`, must be `VITE_`-prefixed): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`, `VITE_VAPID_PUBLIC_KEY`, `VITE_AI_ENABLED`, `VITE_ROUTINE_OCR_URL`.
 
-The repo's current `.env` holds only: `SUPABASE_PROJECT_ID`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `VITE_SUPABASE_PROJECT_ID`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`.
+`.env` is **local-only and untracked** (`.env*` is gitignored, `.env.example` is committed). Copy the example and fill it in: `cp .env.example .env`. The example holds only: `SUPABASE_PROJECT_ID`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, `VITE_SUPABASE_PROJECT_ID`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_URL`.
 
 Server / Edge secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`; `campus-ai` → `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` (all three required, no default model), optional `AI_FALLBACK_BASE_URL`, `AI_FALLBACK_API_KEY`, `AI_FALLBACK_MODEL`, `AI_DAILY_LIMIT` (30), `AI_GLOBAL_DAILY_LIMIT`, `AI_MAX_INPUT_CHARS` (1000), `AI_MAX_TOKENS_CAMPUS` (700), `AI_MAX_TOKENS_GENERAL` (1000), `AI_ENABLED`; local-test only `AI_ALLOW_FIXED_NOW` + `AI_FIXED_NOW`, `AI_ALLOW_TEST_OVERRIDES` + `AI_FORCE_PROVIDER` + `AI_SIMULATE_FAIL_*`; `send-class-reminders` → `CRON_SECRET`, `CRON_DB_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, optional `VAPID_SUBJECT`; `parse-routine` → `LOVABLE_API_KEY`; Vault secret `campus_path_cron_key` must equal `CRON_SECRET`.
+
+> **A `VITE_`-prefixed service_role key was shipped in the client bundle. The local files are
+> fixed; the credential itself still has to be rotated.** Vite inlines every `VITE_`-prefixed var
+> into the public JS bundle, so `VITE_SUPABASE_SERVICE_ROLE_KEY` gave anyone who opened DevTools
+> full read/write on every table with RLS bypassed. Proof at the time: anon `SELECT` on `feedback`
+> returned `200 []`, while the same request with that key returned real rows. The key was never in
+> git history and `.env` is gitignored — the exposure is the **deployed bundle**, not the repo.
+> The line has been removed from `.env` and `.env.example`, and nothing in source references it.
+> **Still outstanding:** (1) reset the key in the Supabase dashboard (Project Settings → API) —
+> the JWT has no real expiry, so removing the line does not invalidate it; (2) check that
+> `VITE_SUPABASE_SERVICE_ROLE_KEY` is **not** set in Vercel's production environment, or every
+> deploy re-introduces the leak; (3) redeploy after rotating so the old bundle stops serving it.
+> Then update `CRON_DB_KEY` / `SUPABASE_SERVICE_ROLE_KEY` wherever Edge Functions read them.
 
 ### Deploy
 
@@ -553,7 +592,7 @@ Server / Edge secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_PUBLISHABL
 >
 > No output means the branch and the database agree.
 
-**After any app-shell change:** bump the cache name in `public/sw.js` (`const CACHE = "campus-path-v16"` → next). Currently **v16**.
+**After any app-shell change:** bump the cache name in `public/sw.js` (`const CACHE = "campus-path-v18"` → next). Currently **v18**.
 
 <!-- AGENT-SKILLS:BEGIN -->
 

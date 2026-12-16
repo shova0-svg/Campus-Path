@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ROUTE_WHITELIST, safeDeepLink } from "../../supabase/functions/campus-ai/shared";
+import {
+  ROUTE_WHITELIST,
+  isSameDay,
+  safeDeepLink,
+} from "../../supabase/functions/campus-ai/shared";
 import {
   AI_BUSY_MESSAGE,
   parseProviderResponse,
@@ -42,5 +46,31 @@ describe("OpenRouter provider wrapper", () => {
   it("has a bilingual busy message", () => {
     expect(AI_BUSY_MESSAGE).toContain("AI is busy");
     expect(AI_BUSY_MESSAGE).toContain("ব্যস্ত");
+  });
+});
+
+describe("routine day matching", () => {
+  // The `routines` table stores full weekday names; the code-seeded fallback stores the
+  // short form. A full-name-only comparison dropped every seeded block, so the fallback
+  // path returned no classes at all.
+  it("matches a seeded short day against a full weekday", () => {
+    expect(isSameDay("Mon", "Monday")).toBe(true);
+    expect(isSameDay("Sun", "Sunday")).toBe(true);
+    expect(isSameDay("Thu", "Thursday")).toBe(true);
+  });
+
+  it("still matches the full names stored in the database", () => {
+    expect(isSameDay("Monday", "Monday")).toBe(true);
+    expect(isSameDay("Wednesday", "Wednesday")).toBe(true);
+  });
+
+  it("does not match a different day", () => {
+    expect(isSameDay("Mon", "Tuesday")).toBe(false);
+    expect(isSameDay("Sunday", "Saturday")).toBe(false);
+  });
+
+  // A missing day must never count as a match, or an empty row would look like today's class.
+  it.each([null, undefined, "", "   ", 7])("does not match an absent day (%s)", (day) => {
+    expect(isSameDay(day, "Monday")).toBe(false);
   });
 });
