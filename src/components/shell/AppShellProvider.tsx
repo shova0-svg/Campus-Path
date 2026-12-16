@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useAdminRole } from "@/hooks/use-admin-role";
 import { useCrRole } from "@/hooks/use-cr-role";
 import { openFeedback } from "@/lib/feedback";
-import { OPEN_ADMIN_EVENT } from "@/lib/shell-events";
+import { OPEN_ADMIN_EVENT, OPEN_AI_EVENT } from "@/lib/shell-events";
 
 function activeTabFor(pathname: string): BottomTabId {
   if (pathname.startsWith("/shop")) return "shop";
@@ -46,8 +46,9 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
           await navigate({ to: "/" });
           window.scrollTo({ top: 0, behavior: "smooth" });
           break;
-        case "feedback":
-          openFeedback({ page: pathname });
+        case "ai":
+          // The drawer is mounted at the root, so the event reaches it from any route.
+          window.dispatchEvent(new Event(OPEN_AI_EVENT));
           break;
         case "shop":
           await navigate({ to: "/shop" });

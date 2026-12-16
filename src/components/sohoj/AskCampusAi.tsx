@@ -14,12 +14,19 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
 import { useConnectivity } from "@/hooks/use-connectivity";
 import { submitAiFeedback } from "@/lib/repo/feedback";
 import { supabase } from "@/integrations/supabase/client";
+import { OPEN_AI_EVENT } from "@/lib/shell-events";
 import { safeDeepLink } from "../../../supabase/functions/campus-ai/shared";
 import {
   completedPairs,
@@ -146,6 +153,37 @@ function Thinking({ slow }: { slow: boolean }) {
   );
 }
 
+/**
+ * Whether the soft keyboard is currently covering the bottom of the screen.
+ *
+ * Vaul already lifts the drawer above the keyboard, so this is not used for
+ * positioning — it exists so the transcript can re-pin itself, which vaul does
+ * not do and which leaves the newest answer hidden behind the keyboard.
+ */
+function useKeyboardOpen(): boolean {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const update = () => {
+      // The URL bar collapsing on scroll also shrinks the visual viewport, so a small
+      // threshold keeps that from reading as a keyboard.
+      const inset = window.innerHeight - viewport.height - viewport.offsetTop;
+      setOpen(inset > 100);
+    };
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, []);
+
+  return open;
+}
+
 export function AskCampusAi({ instituteId }: { instituteId: string }) {
   const { user } = useAuth();
   const { online } = useConnectivity();
@@ -173,10 +211,25 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
   const flyingRef = useRef(false);
 
   const { turns, busy, notice, epoch } = state;
+  const keyboardOpen = useKeyboardOpen();
 
   useEffect(() => {
     if (stickRef.current) endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [turns, busy]);
+
+  // The keyboard shrinking the drawer is a resize the transcript does not otherwise
+  // see, so without this the newest answer ends up under the composer.
+  useEffect(() => {
+    if (keyboardOpen) endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [keyboardOpen]);
+
+  // The shell's bottom bar is what opens the drawer, so the drawer has to listen
+  // rather than own a button.
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_AI_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_AI_EVENT, onOpen);
+  }, []);
 
   useEffect(
     () => () => {
@@ -382,39 +435,52 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
   const lastAnswer = [...turns].reverse().find((t) => t.role === "assistant");
   const followUps = lastAnswer?.suggestions ?? [];
   const showCounter = input.length >= COUNTER_AT;
-  // `hidden` rather than `sr-only`: behind the modal overlay the launcher showed through
-  // as a second, apparently-live control on desktop. It has nothing to do while the
-  // dialog is open, and Radix already hides the rest of the page from the a11y tree.
-  const launcherClass = `fixed bottom-[calc(6.6rem+env(safe-area-inset-bottom))] right-4 z-30 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-xs font-bold text-primary-foreground shadow-[var(--shadow-float)] transition-transform active:scale-95 aria-disabled:opacity-60${
-    open ? " hidden" : ""
-  }`;
 
   return (
     <>
+      {/* Phones reach the AI from the bottom bar, so the floating button would be a
+          second control for the same thing. Tablet and desktop have no bottom bar. */}
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-disabled={!online}
         aria-label={online ? "Ask Campus AI" : "Ask Campus AI — offline, tap to see why"}
         title={online ? "Ask Campus AI" : "Offline — AI unavailable"}
-        className={launcherClass}
+        className={`fixed bottom-6 right-6 z-30 hidden items-center gap-2 rounded-full bg-primary px-4 py-3 text-xs font-bold text-primary-foreground shadow-[var(--shadow-float)] transition-transform active:scale-95 aria-disabled:opacity-60 sm:flex${
+          open ? " sm:hidden" : ""
+        }`}
       >
         {online ? <Sparkles className="size-4" /> : <Bot className="size-4" />} Ask AI
       </button>
 
-      <Dialog
+      <Drawer
         open={open}
+        // A swipe, Escape or a tap outside while a request is in flight would otherwise
+        // translate the drawer away and leave it stuck there, because the state below
+        // refuses to close. Vaul's own switch keeps the drawer where it is.
+        dismissible={!busy}
         onOpenChange={(next) => {
-          // Closing mid-request would strand the answer in a dialog the user cannot see.
+          // Closing mid-request would strand the answer in a drawer the user cannot see.
           if (!next && busy) return;
           setOpen(next);
         }}
       >
-        <DialogContent className="fixed bottom-0 left-0 top-auto flex h-[80dvh] max-h-[80dvh] max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-3xl border-t p-0 sm:bottom-6 sm:left-1/2 sm:right-auto sm:h-[min(34rem,80dvh)] sm:w-[26rem] sm:-translate-x-1/2 sm:translate-y-0 sm:rounded-3xl sm:border [&>button]:hidden">
-          <DialogHeader className="flex-row items-center justify-between border-b border-border px-4 py-3 text-left">
-            <DialogTitle className="flex items-center gap-2 text-sm">
+        <DrawerContent
+          // Vaul lifts the drawer above the keyboard by writing `height`/`bottom` on this
+          // element. An inline height here would win that argument and leave the composer
+          // under the keyboard, so the size is left entirely to the class.
+          className="h-[88dvh] gap-0 rounded-t-3xl border-t p-0 sm:mx-auto sm:h-[min(40rem,88dvh)] sm:w-[28rem]"
+        >
+          {/* `flex` overrides the `grid` the base header ships with. */}
+          <DrawerHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3 text-left">
+            <DrawerTitle className="flex items-center gap-2 text-sm">
               <Sparkles className="size-4 text-emerald" /> Ask Campus AI / ক্যাম্পাস এআই
-            </DialogTitle>
+            </DrawerTitle>
+            {/* Radix warns when a dialog has no description; this one is carried by the
+              disclaimer already rendered at the top of the transcript. */}
+            <DrawerDescription className="sr-only">
+              Ask about your routine, class updates, teachers, rooms, notices or the shop.
+            </DrawerDescription>
             <div className="flex items-center gap-1">
               <Button
                 variant="ghost"
@@ -435,7 +501,7 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
                 <X />
               </Button>
             </div>
-          </DialogHeader>
+          </DrawerHeader>
 
           <div
             ref={logRef}
@@ -448,8 +514,8 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
           >
             <p className="rounded-xl bg-primary-soft p-2.5 text-[10px] text-primary">
               Campus answers come from Campus Path data. General answers can be wrong — verify
-              important things. / ক্যাম্পাসের উত্তর Campus Path ডাটা থেকে আসে। সাধারণ উত্তরে ভুল
-              থাকতে পারে, গুরুত্বপূর্ণ তথ্য যাচাই করুন।
+              important things. / ক্যাম্পাসের উত্তর Campus Path ডাটা থেকে আসে। সাধারণ উত্তরে ভুল থাকতে
+              পারে, গুরুত্বপূর্ণ তথ্য যাচাই করুন।
             </p>
             {turns.length === 0 && (
               <>
@@ -668,7 +734,9 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
           </div>
 
           <form
-            className="flex items-end gap-2 border-t border-border p-3"
+            // The home indicator sits under the composer once the drawer reaches the
+            // bottom of the screen, so the padding has to clear it.
+            className="flex shrink-0 items-end gap-2 border-t border-border p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
             onSubmit={(e) => {
               e.preventDefault();
               void ask(input);
@@ -709,8 +777,8 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
               </Button>
             )}
           </form>
-        </DialogContent>
-      </Dialog>
+        </DrawerContent>
+      </Drawer>
     </>
   );
 }

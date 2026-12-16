@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { safeDeepLink } from "./shared.ts";
+import { isSameDay, safeDeepLink } from "./shared.ts";
 import { inferWhenFromText } from "./date-intent.ts";
 import { normalizeMessages } from "../_shared/chat-history.ts";
 import { SEED_ROUTINES } from "../_shared/seed-routines.ts";
@@ -38,11 +38,11 @@ const resolvedFields = (resolved: Resolved) => ({
   nextClassDay: resolved.nextClassDay,
 });
 import {
-  AI_BUSY_MESSAGE,
   ProviderBusyError,
   ProviderError,
   callProvider,
   type ChatMessage,
+  type ProviderResult,
   type ToolCall,
 } from "./provider.ts";
 import {
@@ -270,6 +270,19 @@ Deno.serve(async (req) => {
           .limit(30);
         const live: Record<string, unknown>[] = [];
         let lastUpdated: string | null = null;
+        // Class hours are read off the rows instead of hardcoded: shift 1 runs 08:00–13:15
+        // and shift 2 runs 13:30–18:45, so one fixed window misdescribed the second shift.
+        let dayStart: number | null = null;
+        let dayEnd: number | null = null;
+        const trackHours = (periodTimes: Record<string, string>) => {
+          for (const value of Object.values(periodTimes)) {
+            const [from, to] = String(value).split(/[-–]/);
+            const a = minutes(from);
+            const b = minutes(to ?? from);
+            if (a != null && (dayStart == null || a < dayStart)) dayStart = a;
+            if (b != null && (dayEnd == null || b > dayEnd)) dayEnd = b;
+          }
+        };
         const consider = (
           semester: number,
           shift: number,
@@ -279,7 +292,10 @@ Deno.serve(async (req) => {
           periodTimes: Record<string, string>,
           updated: string | null,
         ) => {
-          if (day !== resolved.weekdayEn && day !== "Today") return;
+          // DB rows carry full weekday names ("Monday"); the code-seeded fallback uses the
+          // short form ("Mon"), so a full-name-only comparison silently emptied the seed
+          // path — every seed block was skipped and the fallback looked broken.
+          if (!isSameDay(day, resolved.weekdayEn) && day !== "Today") return;
           const period = Number(entry["period"] ?? 0);
           const endPeriod = Number(entry["endPeriod"] ?? entry["period"] ?? period);
           const startRange = String(periodTimes[String(period)] ?? entry["time"] ?? "");
@@ -323,6 +339,7 @@ Deno.serve(async (req) => {
                   ? value
                   : String((value as Record<string, unknown>)?.["time"] ?? "");
           }
+          trackHours(times);
           for (const entry of entries)
             consider(
               Number(row["semester"]),
@@ -337,6 +354,7 @@ Deno.serve(async (req) => {
         if (live.length === 0) {
           for (const seed of SEED_ROUTINES.filter((r) => r.instituteId === institute)) {
             const subjectMap = new Map(seed.subjects.map((s) => [s.code, s]));
+            trackHours(seed.periods);
             for (const block of seed.blocks) {
               const subject = subjectMap.get(block.subjectCode);
               consider(
@@ -358,7 +376,11 @@ Deno.serve(async (req) => {
             }
           }
         }
-        const inClassHours = nowMin != null && nowMin >= 8 * 60 && nowMin <= 13 * 60 + 15;
+        // Fall back to the documented shift windows when no row carried period times.
+        const open = dayStart ?? 8 * 60;
+        const close = dayEnd ?? 13 * 60 + 15;
+        const inClassHours = nowMin != null && nowMin >= open && nowMin <= close;
+        const hours = `${String(Math.floor(open / 60)).padStart(2, "0")}:${String(open % 60).padStart(2, "0")}–${String(Math.floor(close / 60)).padStart(2, "0")}:${String(close % 60).padStart(2, "0")}`;
         return {
           data: {
             resolved: resolvedFields(resolved),
@@ -368,7 +390,7 @@ Deno.serve(async (req) => {
                   `${resolved.labelEn} — no class (class week Sunday–Thursday). Next class day: ${resolved.nextClassDay.labelEn} / ${resolved.nextClassDay.labelBn}. ` +
                   `${resolved.labelBn} — আজ ক্লাস নেই। পরবর্তী ক্লাস: ${resolved.nextClassDay.labelBn}।`)
               : !inClassHours
-                ? "No class is running now. Class hours are 08:00–13:15. / এখন কোনো ক্লাস চলছে না।"
+                ? `No class is running now. Class hours are ${hours}. / এখন কোনো ক্লাস চলছে না।`
                 : live.length === 0
                   ? "No class is running right now. / এখন কোনো ক্লাস চলছে না।"
                   : "Classes running right now. / এখন চলমান ক্লাস।",
@@ -405,12 +427,16 @@ Deno.serve(async (req) => {
         });
         const source = [{ screen: "Class Routine", lastUpdated: latest(rows) }];
         const mode = args["mode"] === "now_and_next" ? "now_and_next" : "day";
+        // Entries carry either a full weekday name (DB rows) or the short form (seeded
+        // data), so every day comparison here is prefix-based.
+        const isDay = (entry: { day: unknown }, weekdayEn: string) =>
+          isSameDay(entry.day, weekdayEn);
 
         if (mode === "now_and_next") {
           const resolved = resolveWhen(undefined, clockNow);
           const nowMin = minutes(nowDhaka(clockNow).time);
           const todayEntries = allEntries
-            .filter((e) => String(e["day"]) === resolved.weekdayEn)
+            .filter((e) => isDay(e, resolved.weekdayEn))
             .sort((a, b) => (range(a)[0] ?? 0) - (range(b)[0] ?? 0));
           const current = todayEntries.find((e) => {
             const [from, to] = range(e);
@@ -424,7 +450,7 @@ Deno.serve(async (req) => {
           if (!current && !next) {
             const nextIso = resolved.nextClassDay.iso;
             const nextWeekday = resolveWhen({ kind: "date", iso: nextIso }, clockNow).weekdayEn;
-            nextDayEntries = allEntries.filter((e) => String(e["day"]) === nextWeekday);
+            nextDayEntries = allEntries.filter((e) => isDay(e, nextWeekday));
           }
           return {
             data: {
@@ -444,7 +470,7 @@ Deno.serve(async (req) => {
 
         const resolved = resolveWhen(parseWhen(args["when"]), clockNow);
         lastResolved = resolvedFields(resolved);
-        const entries = allEntries.filter((e) => String(e["day"]) === resolved.weekdayEn);
+        const entries = allEntries.filter((e) => isDay(e, resolved.weekdayEn));
         let nextDayEntries: Record<string, unknown>[] = [];
         if (!resolved.isClassDay) {
           lastNoClassAnswer = `${resolved.labelEn} — no class (class week Sunday–Thursday). Next class day: ${resolved.nextClassDay.labelEn} / ${resolved.nextClassDay.labelBn}. ${resolved.labelBn} — আজ ক্লাস নেই। পরবর্তী ক্লাস: ${resolved.nextClassDay.labelBn}।`;
@@ -452,7 +478,7 @@ Deno.serve(async (req) => {
             { kind: "date", iso: resolved.nextClassDay.iso },
             clockNow,
           ).weekdayEn;
-          nextDayEntries = allEntries.filter((e) => String(e["day"]) === nextWeekday);
+          nextDayEntries = allEntries.filter((e) => isDay(e, nextWeekday));
         }
         return {
           data: {
@@ -479,9 +505,13 @@ Deno.serve(async (req) => {
         if (scope["department"]) query = query.eq("department", scope["department"]);
         if (scope["semester"] != null) query = query.eq("semester", scope["semester"]);
         query = query.eq("shift", shiftNumber(scope["shift"]));
-        const resolved = resolveWhen(parseWhen(args["when"]), clockNow);
+        // Only pin to a day when the student actually named one. "আজকের ক্লাস আপডেট" is a
+        // date; a bare "ক্লাস আপডেট দেখাও" is not, and filtering those to today returned an
+        // empty list whenever nothing happened to be scheduled for the current date.
+        const when = parseWhen(args["when"]);
+        const resolved = resolveWhen(when, clockNow);
         lastResolved = resolvedFields(resolved);
-        query = query.eq("event_date", resolved.iso);
+        if (when) query = query.eq("event_date", resolved.iso);
         const { data } = await query.order("created_at", { ascending: false }).limit(8);
         const rows = (data ?? []) as Record<string, unknown>[];
         return {
@@ -557,16 +587,18 @@ Deno.serve(async (req) => {
       }
 
       if (name === "get_notices") {
-        const resolved = resolveWhen(parseWhen(args["when"]), clockNow);
+        // A notice board is a list, not a calendar: without a named date it returns the
+        // most recent approved notices rather than whatever happens to be dated today.
+        const when = parseWhen(args["when"]);
+        const resolved = resolveWhen(when, clockNow);
         lastResolved = resolvedFields(resolved);
-        const { data } = await db
+        let query = db
           .from("notices")
           .select("title,published_date,url,updated_at")
           .eq("institute_id", institute)
-          .eq("status", "approved")
-          .eq("published_date", resolved.iso)
-          .order("published_date", { ascending: false })
-          .limit(8);
+          .eq("status", "approved");
+        if (when) query = query.eq("published_date", resolved.iso);
+        const { data } = await query.order("published_date", { ascending: false }).limit(8);
         const rows = (data ?? []) as Record<string, unknown>[];
         return {
           data: {
@@ -586,7 +618,7 @@ Deno.serve(async (req) => {
           .from("shop_products")
           .select("id,title,price,item_condition,category,updated_at")
           .eq("institute_id", institute)
-          .in("status", ["available", "reserved"]);
+          .in("status", ["active", "reserved"]);
         if (q) query = query.ilike("title", `%${q}%`);
         if (typeof args["category"] === "string" && args["category"])
           query = query.eq("category", String(args["category"]));
@@ -605,18 +637,23 @@ Deno.serve(async (req) => {
       }
 
       if (name === "get_my_notifications") {
-        const resolved = resolveWhen(parseWhen(args["when"]), clockNow);
+        // "আমার নোটিফিকেশন" means the inbox, not today's slice of it. Only a question that
+        // names a day narrows to that day — and the Dhaka day, not a UTC one.
+        const when = parseWhen(args["when"]);
+        const resolved = resolveWhen(when, clockNow);
         lastResolved = resolvedFields(resolved);
-        const end = new Date(`${resolved.iso}T00:00:00Z`);
-        end.setUTCDate(end.getUTCDate() + 1);
-        const { data } = await db
+        let query = db
           .from("notifications")
           .select("type,title,body,created_at,read_at")
-          .eq("user_id", user.id)
-          .gte("created_at", `${resolved.iso}T00:00:00Z`)
-          .lt("created_at", end.toISOString())
-          .order("created_at", { ascending: false })
-          .limit(10);
+          .eq("user_id", user.id);
+        if (when) {
+          const end = new Date(`${resolved.iso}T00:00:00Z`);
+          end.setUTCDate(end.getUTCDate() + 1);
+          query = query
+            .gte("created_at", `${resolved.iso}T00:00:00Z`)
+            .lt("created_at", end.toISOString());
+        }
+        const { data } = await query.order("created_at", { ascending: false }).limit(10);
         const rows = (data ?? []) as Record<string, unknown>[];
         return {
           data: {
@@ -668,10 +705,13 @@ Deno.serve(async (req) => {
           ]
         : []),
     ];
-    const attempts: { provider: string; status: number | string; ms: number }[] = [];
+    // `detail` is carried on a failed attempt only, so `?debug=1` can show why a provider
+    // was skipped without widening the success case.
+    const attempts: { provider: string; status: number | string; ms: number; detail?: string }[] =
+      [];
     const { data: providerStates } = await db.rpc("ai_provider_state_get");
 
-    async function callProviders(tokensOverride?: number): Promise<ProviderResultType> {
+    async function callProviders(tokensOverride?: number): Promise<ProviderResult> {
       let lastError: unknown;
       for (const provider of providers) {
         const forced = testOverrides ? Deno.env.get("AI_FORCE_PROVIDER") : undefined;
