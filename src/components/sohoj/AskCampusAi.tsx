@@ -200,7 +200,20 @@ function useKeyboardFrame(): { bottom: number; height: number } | null {
   return frame;
 }
 
-export function AskCampusAi({ instituteId }: { instituteId: string }) {
+export function AskCampusAi({
+  instituteId,
+  docked = false,
+}: {
+  instituteId: string;
+  /**
+   * Renders a right-hand panel instead of the modal sheet.
+   *
+   * A modal on desktop takes over the page — overlay, scroll lock, focus trap — so the
+   * student cannot read a routine or a notice while a question is in flight. The panel
+   * has none of that, which is the whole point of it.
+   */
+  docked?: boolean;
+}) {
   const { user } = useAuth();
   const { online } = useConnectivity();
   const [open, setOpen] = useState(false);
@@ -213,7 +226,6 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
   const timerRef = useRef<number | null>(null);
   const slowTimerRef = useRef<number | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
-  const endRef = useRef<HTMLDivElement>(null);
   // Whether the transcript should keep following new messages. Reading back through
   // history sets this false so an incoming answer does not yank the view to the bottom.
   const stickRef = useRef(true);
@@ -230,13 +242,13 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
   const keyboardFrame = useKeyboardFrame();
 
   useEffect(() => {
-    if (stickRef.current) endRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (stickRef.current) scrollToEnd();
   }, [turns, busy]);
 
   // The keyboard shrinking the drawer is a resize the transcript does not otherwise
   // see, so without this the newest answer ends up under the composer.
   useEffect(() => {
-    if (keyboardFrame) endRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (keyboardFrame) scrollToEnd();
   }, [keyboardFrame]);
 
   // The shell's bottom bar is what opens the drawer, so the drawer has to listen
@@ -268,10 +280,22 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
     setSlow(false);
   }
 
+  /**
+   * Pins the transcript to its newest message without touching anything above it.
+   *
+   * `scrollIntoView` walks every scrollable ancestor, and the docked panel has no scroll
+   * lock — so an answer arriving while the student reads a routine would yank the whole
+   * page down to the chat. Moving the transcript's own scrollTop cannot leave it.
+   */
+  function scrollToEnd() {
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }
+
   /** A new question always re-pins the view to the bottom, even after scrolling up. */
   function followNewMessages() {
     stickRef.current = true;
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    scrollToEnd();
   }
 
   function onLogScroll() {
@@ -452,360 +476,378 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
   const followUps = lastAnswer?.suggestions ?? [];
   const showCounter = input.length >= COUNTER_AT;
 
-  return (
+  const headerActions = (
+    <div className="flex items-center gap-1">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Clear chat"
+        disabled={turns.length === 0 && !notice}
+        onClick={clearChat}
+      >
+        <RotateCcw />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Close chat"
+        disabled={busy}
+        onClick={() => setOpen(false)}
+      >
+        <X />
+      </Button>
+    </div>
+  );
+
+  /** Header, transcript and composer — the sheet and the docked panel render the same one. */
+  const body = (
     <>
-      {/* Phones reach the AI from the bottom bar, so the floating button would be a
-          second control for the same thing. Tablet and desktop have no bottom bar. */}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-disabled={!online}
-        aria-label={online ? "Ask Campus AI" : "Ask Campus AI — offline, tap to see why"}
-        title={online ? "Ask Campus AI" : "Offline — AI unavailable"}
-        className={`fixed bottom-6 right-6 z-30 hidden items-center gap-2 rounded-full bg-primary px-4 py-3 text-xs font-bold text-primary-foreground shadow-[var(--shadow-float)] transition-transform active:scale-95 aria-disabled:opacity-60 sm:flex${
-          open ? " sm:hidden" : ""
-        }`}
-      >
-        {online ? <Sparkles className="size-4" /> : <Bot className="size-4" />} Ask AI
-      </button>
+      {docked ? (
+        <div className="flex shrink-0 flex-row items-center justify-between border-b border-border px-4 py-3">
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <Sparkles className="size-4 text-emerald" /> Ask Campus AI / ক্যাম্পাস এআই
+          </h2>
+          {headerActions}
+        </div>
+      ) : (
+        /* `flex` overrides the `grid` the base header ships with. */
+        <DrawerHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3 text-left">
+          <DrawerTitle className="flex items-center gap-2 text-sm">
+            <Sparkles className="size-4 text-emerald" /> Ask Campus AI / ক্যাম্পাস এআই
+          </DrawerTitle>
+          {/* Radix warns when a dialog has no description; this one is carried by the
+            disclaimer already rendered at the top of the transcript. */}
+          <DrawerDescription className="sr-only">
+            Ask about your routine, class updates, teachers, rooms, notices or the shop.
+          </DrawerDescription>
+          {headerActions}
+        </DrawerHeader>
+      )}
 
-      <Drawer
-        open={open}
-        // A swipe, Escape or a tap outside while a request is in flight would otherwise
-        // translate the drawer away and leave it stuck there, because the state below
-        // refuses to close. Vaul's own switch keeps the drawer where it is.
-        dismissible={!busy}
-        // The sheet frames itself against the visual viewport below. Vaul's own
-        // repositioning measures the keyboard from `window.innerHeight` and ignores
-        // `visualViewport.offsetTop`, so it pushes the sheet out of the visible
-        // region as soon as the browser pans to reveal the focused input.
-        repositionInputs={false}
-        onOpenChange={(next) => {
-          // Closing mid-request would strand the answer in a drawer the user cannot see.
-          if (!next && busy) return;
-          setOpen(next);
-        }}
+      <div
+        ref={logRef}
+        onScroll={onLogScroll}
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions text"
+        aria-label="Conversation"
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
       >
-        <DrawerContent
-          className="h-[88dvh] gap-0 rounded-t-3xl border-t p-0 sm:mx-auto sm:h-[min(40rem,88dvh)] sm:w-[28rem]"
-          // With vaul's repositioning off, this is the only writer of the sheet's box.
-          // The sheet sits on the floor of the *visible* region rather than the layout
-          // viewport, and gives up the height the keyboard took, so the header stays on
-          // screen and the composer stays directly above the keyboard.
-          style={
-            keyboardFrame
-              ? { bottom: keyboardFrame.bottom, height: keyboardFrame.height }
-              : undefined
-          }
-        >
-          {/* `flex` overrides the `grid` the base header ships with. */}
-          <DrawerHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3 text-left">
-            <DrawerTitle className="flex items-center gap-2 text-sm">
-              <Sparkles className="size-4 text-emerald" /> Ask Campus AI / ক্যাম্পাস এআই
-            </DrawerTitle>
-            {/* Radix warns when a dialog has no description; this one is carried by the
-              disclaimer already rendered at the top of the transcript. */}
-            <DrawerDescription className="sr-only">
-              Ask about your routine, class updates, teachers, rooms, notices or the shop.
-            </DrawerDescription>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Clear chat"
-                disabled={turns.length === 0 && !notice}
-                onClick={clearChat}
-              >
-                <RotateCcw />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Close chat"
-                disabled={busy}
-                onClick={() => setOpen(false)}
-              >
-                <X />
-              </Button>
+        <p className="rounded-xl bg-primary-soft p-2.5 text-[10px] text-primary">
+          Campus answers come from Campus Path data. General answers can be wrong — verify important
+          things. / ক্যাম্পাসের উত্তর Campus Path ডাটা থেকে আসে। সাধারণ উত্তরে ভুল থাকতে পারে, গুরুত্বপূর্ণ
+          তথ্য যাচাই করুন।
+        </p>
+        {turns.length === 0 && (
+          <>
+            <div className="flex justify-start">
+              <div className="max-w-[88%] rounded-2xl border border-border bg-card px-3 py-2 text-xs leading-relaxed">
+                {GREETING}
+              </div>
             </div>
-          </DrawerHeader>
-
-          <div
-            ref={logRef}
-            onScroll={onLogScroll}
-            role="log"
-            aria-live="polite"
-            aria-relevant="additions text"
-            aria-label="Conversation"
-            className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3"
-          >
-            <p className="rounded-xl bg-primary-soft p-2.5 text-[10px] text-primary">
-              Campus answers come from Campus Path data. General answers can be wrong — verify
-              important things. / ক্যাম্পাসের উত্তর Campus Path ডাটা থেকে আসে। সাধারণ উত্তরে ভুল থাকতে
-              পারে, গুরুত্বপূর্ণ তথ্য যাচাই করুন।
-            </p>
-            {turns.length === 0 && (
-              <>
-                <div className="flex justify-start">
-                  <div className="max-w-[88%] rounded-2xl border border-border bg-card px-3 py-2 text-xs leading-relaxed">
-                    {GREETING}
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {SUGGESTIONS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      disabled={busy || !online}
-                      onClick={() => void ask(s)}
-                      className="rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground hover:border-emerald hover:text-emerald disabled:opacity-50"
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            {turns.map((turn) => (
-              <div
-                key={turn.id}
-                className={`flex flex-col gap-1 ${
-                  turn.role === "user" ? "items-end" : "items-start"
-                }`}
-              >
-                <div
-                  className={`max-w-[88%] rounded-2xl px-3 py-2 text-xs ${
-                    turn.role === "user"
-                      ? "bg-primary text-primary-foreground"
-                      : "border border-border bg-card"
-                  }`}
+            <div className="flex flex-wrap gap-2">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  disabled={busy || !online}
+                  onClick={() => void ask(s)}
+                  className="rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground hover:border-emerald hover:text-emerald disabled:opacity-50"
                 >
-                  {turn.role === "assistant" ? (
-                    <>
-                      {turn.mode && (
-                        <span className="mb-1 inline-block rounded-full bg-primary-soft px-2 py-0.5 text-[9px] font-bold text-primary">
-                          {MODE_LABEL[turn.mode]}
-                        </span>
-                      )}
-                      {/* break-words: a long room code or URL must wrap, not push the
-                          bubble past the dialog edge. */}
-                      <div className="space-y-1 break-words leading-relaxed">
-                        {renderSafe(turn.content)}
-                      </div>
-                      {turn.sources && turn.sources.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {turn.sources.map((s, j) => {
-                            const date = formatSourceDate(s.lastUpdated);
-                            return (
-                              <span
-                                key={j}
-                                className="rounded-full bg-muted px-2 py-0.5 text-[9px] text-muted-foreground"
-                              >
-                                {s.screen}
-                                {date ? ` · ${date}` : ""}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      )}
-                      {turn.deepLink && (
-                        <Link
-                          to={turn.deepLink as never}
-                          className="mt-2 inline-block text-[10px] font-bold text-primary underline"
-                        >
-                          Open in Campus Path / অ্যাপে খুলুন →
-                        </Link>
-                      )}
-                      <div className="mt-2 flex items-center gap-2 border-t border-border pt-2">
-                        <button
-                          type="button"
-                          aria-label="Helpful answer"
-                          aria-pressed={turn.vote === "up"}
-                          onClick={() => void sendFeedback(turn, "up")}
-                        >
-                          <ThumbsUp
-                            className={`size-3.5 ${turn.vote === "up" ? "text-emerald" : "text-muted-foreground"}`}
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Not helpful"
-                          aria-pressed={turn.vote === "down"}
-                          onClick={() => void sendFeedback(turn, "down")}
-                        >
-                          <ThumbsDown
-                            className={`size-3.5 ${turn.vote === "down" ? "text-destructive" : "text-muted-foreground"}`}
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Copy answer"
-                          className="flex items-center gap-1 text-[9px] text-muted-foreground underline"
-                          onClick={() => {
-                            // Without a catch this rejects unhandled on insecure origins
-                            // and in WebViews that deny clipboard access.
-                            void navigator.clipboard
-                              ?.writeText(turn.content)
-                              .then(() => toast.success("Copied / কপি হয়েছে"))
-                              .catch(() => toast.error("কপি করা যায়নি / Could not copy"));
-                          }}
-                        >
-                          <Copy className="size-3" /> Copy
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Report this answer"
-                          className={`text-[9px] underline ${
-                            turn.reported ? "text-destructive" : "text-muted-foreground"
-                          }`}
-                          onClick={() => {
-                            // Opening a second report must not wipe the first one's text.
-                            if (reporting !== turn.id) setReportText(turn.reportReason ?? "");
-                            setReporting(turn.id);
-                          }}
-                        >
-                          {turn.reported ? "Reported ✓ / জানানো হয়েছে" : "Report / জানান"}
-                        </button>
-                      </div>
-                      {reporting === turn.id && (
-                        <div className="mt-2 space-y-1">
-                          <textarea
-                            value={reportText}
-                            onChange={(e) => setReportText(e.target.value)}
-                            rows={2}
-                            maxLength={1000}
-                            aria-label="Report reason"
-                            placeholder="কী ভুল ছিল?"
-                            className="w-full rounded-lg border border-input bg-background p-2 text-[11px]"
-                          />
-                          <div className="flex items-center gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              aria-label="Send report"
-                              onClick={() => void sendReport(turn, reportText)}
-                            >
-                              Send / পাঠান
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              aria-label="Cancel report"
-                              onClick={() => {
-                                setReporting(null);
-                                setReportText("");
-                              }}
-                            >
-                              Cancel / বাতিল
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <p className="whitespace-pre-wrap break-words">{turn.content}</p>
-                  )}
-                </div>
-
-                {/* The failure sits OUTSIDE the bubble on purpose: inside it the text was
-                    destructive-red on the primary navy, about 2.1:1 — unreadable. */}
-                {turn.role === "user" && isRetryable(turn.status) && (
-                  <div className="flex max-w-[88%] flex-col items-end gap-1">
-                    <p className="text-right text-[10px] text-destructive">
-                      {chatErrorMessage(turn.errorCode ?? "generic", turn.requestId)}
-                    </p>
-                    {isWorthRetrying(turn.errorCode) ? (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void ask(turn.content, turn.id)}
-                        className="flex items-center gap-1 text-[10px] font-bold text-primary underline disabled:opacity-50"
-                      >
-                        <RotateCcw className="size-3" /> Retry / আবার চেষ্টা
-                      </button>
-                    ) : (
-                      turn.errorCode === "unauthenticated" && (
-                        <Link to="/auth" className="text-[10px] font-bold text-primary underline">
-                          Sign in again / আবার লগইন করুন →
-                        </Link>
-                      )
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-            {busy && <Thinking slow={slow} />}
-            {notice && <p className="text-[11px] text-destructive">{notice}</p>}
-            {!online && (
-              <p className="flex items-center gap-2 rounded-xl bg-muted p-2 text-[11px] text-muted-foreground">
-                <WifiOff className="size-3.5 shrink-0" />
-                {chatErrorMessage("offline")}
-              </p>
-            )}
-            {!busy && followUps.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {followUps.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    disabled={!online}
-                    onClick={() => void ask(s)}
-                    className="rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground hover:border-emerald hover:text-emerald disabled:opacity-50"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div ref={endRef} />
-          </div>
-
-          <form
-            // The home indicator sits under the composer once the drawer reaches the
-            // bottom of the screen, so the padding has to clear it.
-            className="flex shrink-0 items-end gap-2 border-t border-border p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void ask(input);
-            }}
+                  {s}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {turns.map((turn) => (
+          <div
+            key={turn.id}
+            className={`flex flex-col gap-1 ${turn.role === "user" ? "items-end" : "items-start"}`}
           >
-            <div className="min-w-0 flex-1">
-              <Input
-                value={input}
-                onChange={(e) => setInput(e.target.value.slice(0, MAX_INPUT))}
-                maxLength={MAX_INPUT}
-                autoFocus
-                // Only offline disables it. While a request is in flight the student can
-                // still draft the next question — the Send button is what waits.
-                disabled={!online}
-                placeholder="প্রশ্ন লিখুন / Ask a question…"
-                aria-label="AI question"
-                className="h-11 w-full rounded-xl"
-              />
-              {showCounter && (
-                <p className="mt-0.5 text-right text-[9px] text-muted-foreground">
-                  {input.length}/{MAX_INPUT}
-                </p>
+            <div
+              className={`max-w-[88%] rounded-2xl px-3 py-2 text-xs ${
+                turn.role === "user"
+                  ? "bg-primary text-primary-foreground"
+                  : "border border-border bg-card"
+              }`}
+            >
+              {turn.role === "assistant" ? (
+                <>
+                  {turn.mode && (
+                    <span className="mb-1 inline-block rounded-full bg-primary-soft px-2 py-0.5 text-[9px] font-bold text-primary">
+                      {MODE_LABEL[turn.mode]}
+                    </span>
+                  )}
+                  {/* break-words: a long room code or URL must wrap, not push the
+                          bubble past the dialog edge. */}
+                  <div className="space-y-1 break-words leading-relaxed">
+                    {renderSafe(turn.content)}
+                  </div>
+                  {turn.sources && turn.sources.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {turn.sources.map((s, j) => {
+                        const date = formatSourceDate(s.lastUpdated);
+                        return (
+                          <span
+                            key={j}
+                            className="rounded-full bg-muted px-2 py-0.5 text-[9px] text-muted-foreground"
+                          >
+                            {s.screen}
+                            {date ? ` · ${date}` : ""}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {turn.deepLink && (
+                    <Link
+                      to={turn.deepLink as never}
+                      className="mt-2 inline-block text-[10px] font-bold text-primary underline"
+                    >
+                      Open in Campus Path / অ্যাপে খুলুন →
+                    </Link>
+                  )}
+                  <div className="mt-2 flex items-center gap-2 border-t border-border pt-2">
+                    <button
+                      type="button"
+                      aria-label="Helpful answer"
+                      aria-pressed={turn.vote === "up"}
+                      onClick={() => void sendFeedback(turn, "up")}
+                    >
+                      <ThumbsUp
+                        className={`size-3.5 ${turn.vote === "up" ? "text-emerald" : "text-muted-foreground"}`}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Not helpful"
+                      aria-pressed={turn.vote === "down"}
+                      onClick={() => void sendFeedback(turn, "down")}
+                    >
+                      <ThumbsDown
+                        className={`size-3.5 ${turn.vote === "down" ? "text-destructive" : "text-muted-foreground"}`}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Copy answer"
+                      className="flex items-center gap-1 text-[9px] text-muted-foreground underline"
+                      onClick={() => {
+                        // Without a catch this rejects unhandled on insecure origins
+                        // and in WebViews that deny clipboard access.
+                        void navigator.clipboard
+                          ?.writeText(turn.content)
+                          .then(() => toast.success("Copied / কপি হয়েছে"))
+                          .catch(() => toast.error("কপি করা যায়নি / Could not copy"));
+                      }}
+                    >
+                      <Copy className="size-3" /> Copy
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Report this answer"
+                      className={`text-[9px] underline ${
+                        turn.reported ? "text-destructive" : "text-muted-foreground"
+                      }`}
+                      onClick={() => {
+                        // Opening a second report must not wipe the first one's text.
+                        if (reporting !== turn.id) setReportText(turn.reportReason ?? "");
+                        setReporting(turn.id);
+                      }}
+                    >
+                      {turn.reported ? "Reported ✓ / জানানো হয়েছে" : "Report / জানান"}
+                    </button>
+                  </div>
+                  {reporting === turn.id && (
+                    <div className="mt-2 space-y-1">
+                      <textarea
+                        value={reportText}
+                        onChange={(e) => setReportText(e.target.value)}
+                        rows={2}
+                        maxLength={1000}
+                        aria-label="Report reason"
+                        placeholder="কী ভুল ছিল?"
+                        className="w-full rounded-lg border border-input bg-background p-2 text-[11px]"
+                      />
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-label="Send report"
+                          onClick={() => void sendReport(turn, reportText)}
+                        >
+                          Send / পাঠান
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label="Cancel report"
+                          onClick={() => {
+                            setReporting(null);
+                            setReportText("");
+                          }}
+                        >
+                          Cancel / বাতিল
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="whitespace-pre-wrap break-words">{turn.content}</p>
               )}
             </div>
-            {busy ? (
-              <Button type="button" variant="outline" aria-label="Cancel" onClick={cancel}>
-                <Square /> Cancel
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                size="icon"
-                aria-label="Send"
-                className="size-11 shrink-0 rounded-xl"
-                disabled={!online || !input.trim()}
-              >
-                <Send />
-              </Button>
+
+            {/* The failure sits OUTSIDE the bubble on purpose: inside it the text was
+                    destructive-red on the primary navy, about 2.1:1 — unreadable. */}
+            {turn.role === "user" && isRetryable(turn.status) && (
+              <div className="flex max-w-[88%] flex-col items-end gap-1">
+                <p className="text-right text-[10px] text-destructive">
+                  {chatErrorMessage(turn.errorCode ?? "generic", turn.requestId)}
+                </p>
+                {isWorthRetrying(turn.errorCode) ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void ask(turn.content, turn.id)}
+                    className="flex items-center gap-1 text-[10px] font-bold text-primary underline disabled:opacity-50"
+                  >
+                    <RotateCcw className="size-3" /> Retry / আবার চেষ্টা
+                  </button>
+                ) : (
+                  turn.errorCode === "unauthenticated" && (
+                    <Link to="/auth" className="text-[10px] font-bold text-primary underline">
+                      Sign in again / আবার লগইন করুন →
+                    </Link>
+                  )
+                )}
+              </div>
             )}
-          </form>
-        </DrawerContent>
-      </Drawer>
+          </div>
+        ))}
+        {busy && <Thinking slow={slow} />}
+        {notice && <p className="text-[11px] text-destructive">{notice}</p>}
+        {!online && (
+          <p className="flex items-center gap-2 rounded-xl bg-muted p-2 text-[11px] text-muted-foreground">
+            <WifiOff className="size-3.5 shrink-0" />
+            {chatErrorMessage("offline")}
+          </p>
+        )}
+        {!busy && followUps.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {followUps.map((s) => (
+              <button
+                key={s}
+                type="button"
+                disabled={!online}
+                onClick={() => void ask(s)}
+                className="rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground hover:border-emerald hover:text-emerald disabled:opacity-50"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <form
+        // The home indicator sits under the composer once the drawer reaches the
+        // bottom of the screen, so the padding has to clear it.
+        className="flex shrink-0 items-end gap-2 border-t border-border p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void ask(input);
+        }}
+      >
+        <div className="min-w-0 flex-1">
+          <Input
+            value={input}
+            onChange={(e) => setInput(e.target.value.slice(0, MAX_INPUT))}
+            maxLength={MAX_INPUT}
+            autoFocus
+            // Only offline disables it. While a request is in flight the student can
+            // still draft the next question — the Send button is what waits.
+            disabled={!online}
+            placeholder="প্রশ্ন লিখুন / Ask a question…"
+            aria-label="AI question"
+            className="h-11 w-full rounded-xl"
+          />
+          {showCounter && (
+            <p className="mt-0.5 text-right text-[9px] text-muted-foreground">
+              {input.length}/{MAX_INPUT}
+            </p>
+          )}
+        </div>
+        {busy ? (
+          <Button type="button" variant="outline" aria-label="Cancel" onClick={cancel}>
+            <Square /> Cancel
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            size="icon"
+            aria-label="Send"
+            className="size-11 shrink-0 rounded-xl"
+            disabled={!online || !input.trim()}
+          >
+            <Send />
+          </Button>
+        )}
+      </form>
     </>
+  );
+
+  // No launcher here on purpose. Phones open the drawer from the bottom tab bar and
+  // tablet/desktop from the top bar, both by dispatching OPEN_AI_EVENT, so a third
+  // floating control for the same thing would only be a second way in.
+  if (docked) {
+    if (!open) return null;
+    return (
+      <aside
+        aria-label="Ask Campus AI"
+        // A sticky column in the flex row rather than a fixed overlay: the content
+        // column is `flex-1 min-w-0`, so this takes its own width and the page
+        // narrows instead of being covered. Nothing the student was reading disappears.
+        // No overlay, scroll lock or focus trap either — the page stays live while a
+        // question is in flight, which is the whole point of docking it.
+        className="sticky top-16 flex h-[calc(100dvh-4rem)] w-[24rem] shrink-0 flex-col border-l border-border bg-card"
+      >
+        {body}
+      </aside>
+    );
+  }
+
+  return (
+    <Drawer
+      open={open}
+      // A swipe, Escape or a tap outside while a request is in flight would otherwise
+      // translate the drawer away and leave it stuck there, because the state below
+      // refuses to close. Vaul's own switch keeps the drawer where it is.
+      dismissible={!busy}
+      // The sheet frames itself against the visual viewport below. Vaul's own
+      // repositioning measures the keyboard from `window.innerHeight` and ignores
+      // `visualViewport.offsetTop`, so it pushes the sheet out of the visible
+      // region as soon as the browser pans to reveal the focused input.
+      repositionInputs={false}
+      onOpenChange={(next) => {
+        // Closing mid-request would strand the answer in a drawer the user cannot see.
+        if (!next && busy) return;
+        setOpen(next);
+      }}
+    >
+      <DrawerContent
+        className="h-[88dvh] gap-0 rounded-t-3xl border-t p-0 sm:mx-auto sm:h-[min(40rem,88dvh)] sm:w-[28rem]"
+        // With vaul's repositioning off, this is the only writer of the sheet's box.
+        // The sheet sits on the floor of the *visible* region rather than the layout
+        // viewport, and gives up the height the keyboard took, so the header stays on
+        // screen and the composer stays directly above the keyboard.
+        style={
+          keyboardFrame ? { bottom: keyboardFrame.bottom, height: keyboardFrame.height } : undefined
+        }
+      >
+        {body}
+      </DrawerContent>
+    </Drawer>
   );
 }

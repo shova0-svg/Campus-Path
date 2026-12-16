@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { OPEN_AI_EVENT } from "@/lib/shell-events";
 
 const online = { value: true };
 const getSession = vi.fn();
@@ -82,7 +83,12 @@ function failingFetch(status: number, code: string, requestId = "deadbeef") {
   );
 }
 
-const openDialog = () => fireEvent.click(screen.getByRole("button", { name: /Ask Campus AI/i }));
+/**
+ * Opens the drawer the way the app does: the phone tab and the desktop top-bar button
+ * both dispatch OPEN_AI_EVENT, and the drawer listens for it. There is no launcher
+ * inside this component to click any more.
+ */
+const openDialog = () => act(() => void window.dispatchEvent(new Event(OPEN_AI_EVENT)));
 
 const ask = (text: string) => {
   fireEvent.change(screen.getByLabelText("AI question"), { target: { value: text } });
@@ -115,14 +121,12 @@ describe("Campus AI dialog", () => {
     await waitFor(() => expect(screen.getByLabelText("AI question")).toHaveFocus());
   });
 
-  // The FAB used to be `disabled` offline, so tapping it did nothing and the only
-  // explanation lived in a `title` attribute that touch users never see.
-  it("opens when offline instead of being a dead control", () => {
+  // The trigger lives in the bottom bar and the top bar now, not in this component, so
+  // the offline behaviour worth guarding is that the drawer still opens and explains
+  // itself rather than leaving the student at a dead end.
+  it("opens when offline and explains why instead of being a dead control", () => {
     online.value = false;
     render(<AskCampusAi instituteId="i1" />);
-    const fab = screen.getByRole("button", { name: /Ask Campus AI/i });
-    expect(fab).not.toBeDisabled();
-    expect(fab).toHaveAttribute("aria-disabled", "true");
     openDialog();
     expect(screen.getByRole("log")).toBeInTheDocument();
     expect(screen.getByText(/No internet connection/i)).toBeInTheDocument();
@@ -553,6 +557,73 @@ describe("Campus AI layout", () => {
     // renderSafe wraps a plain line in a <p>, so the break-words rule lives on its parent.
     const line = await screen.findByText(long);
     expect(line.parentElement?.className).toMatch(/break-words/);
+  });
+});
+
+// Desktop docked the AI because a centred modal took the page away mid-question — the
+// student could not read the routine or notice they were asking about. These guard the
+// two properties that make the panel a companion rather than a dialog.
+describe("Campus AI docked panel", () => {
+  it("renders nothing until it is opened", () => {
+    render(<AskCampusAi instituteId="i1" docked />);
+    expect(screen.queryByRole("log")).not.toBeInTheDocument();
+  });
+
+  it("is a complementary panel, not a modal dialog", () => {
+    render(<AskCampusAi instituteId="i1" docked />);
+    openDialog();
+
+    // No role="dialog" and no aria-modal: a screen reader must not treat the page
+    // behind it as inert, because it is not.
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const panel = screen.getByRole("complementary", { name: "Ask Campus AI" });
+    expect(panel).not.toHaveAttribute("aria-modal");
+    // A vaul sheet would render its scrim over the page. The panel has none.
+    expect(document.querySelector("[data-vaul-overlay]")).toBeNull();
+  });
+
+  it("keeps the same conversation controls as the sheet", () => {
+    render(<AskCampusAi instituteId="i1" docked />);
+    openDialog();
+
+    expect(screen.getByRole("log")).toBeInTheDocument();
+    expect(screen.getByLabelText("AI question")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close chat" })).toBeInTheDocument();
+  });
+
+  it("closes without a request in flight, and stays put during one", async () => {
+    render(<AskCampusAi instituteId="i1" docked />);
+    openDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Close chat" }));
+    expect(screen.queryByRole("log")).not.toBeInTheDocument();
+
+    deferredFetch();
+    openDialog();
+    ask("routine?");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Close chat" }));
+    expect(screen.getByRole("log")).toBeInTheDocument();
+  });
+
+  // The panel has no scroll lock, so it scrolls with the page. `scrollIntoView` walks
+  // every scrollable ancestor — an answer arriving while the student reads a routine
+  // would drag the whole page down to the chat, which is the opposite of "keep working".
+  it("scrolls its own transcript and leaves the page where it is", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const { release } = deferredFetch();
+
+    render(<AskCampusAi instituteId="i1" docked />);
+    openDialog();
+    const log = screen.getByRole("log");
+    // jsdom reports 0 for scrollHeight, so give it a size to scroll to.
+    Object.defineProperty(log, "scrollHeight", { value: 900, configurable: true });
+
+    ask("routine?");
+    await act(async () => release());
+
+    expect(log.scrollTop).toBe(900);
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 });
 
