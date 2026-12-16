@@ -68,19 +68,6 @@ export async function listAdmins(): Promise<AdminAccount[]> {
   return (data ?? []).map((r) => fromRow(r as Row));
 }
 
-export async function listAdminAssignments(): Promise<AdminAssignment[]> {
-  const { data, error } = await db.rpc("list_admin_assignments");
-  if (error) throw error;
-  return (data ?? []).map((r: AssignmentRow) => fromAssignment(r));
-}
-
-export async function myAdminRole(): Promise<AdminAssignment | null> {
-  const { data, error } = await db.rpc("my_admin_role");
-  if (error) throw error;
-  const row = (data ?? [])[0] as AssignmentRow | undefined;
-  return row ? fromAssignment(row) : null;
-}
-
 export async function addSubAdmin(email: string, instituteId: string): Promise<void> {
   const { error } = await db.rpc("add_sub_admin", {
     p_email: email.trim().toLowerCase(),
@@ -101,36 +88,4 @@ export async function addAdminByEmail(email: string, instituteId: string): Promi
 
 export async function removeAdminRow(userId: string): Promise<void> {
   await removeSubAdmin(userId);
-}
-
-export interface AdminAuditEntry {
-  id: string;
-  actorId: string | null;
-  action: string;
-  targetId: string | null;
-  instituteId: string | null;
-  createdAt: string;
-}
-
-export async function listAdminAudit(instituteId?: string): Promise<AdminAuditEntry[]> {
-  try {
-    let query = db
-      .from("admin_audit_log")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (instituteId) query = query.eq("institute_id", instituteId);
-    const { data, error } = await query;
-    if (error) throw error;
-    return (data ?? []).map((r) => ({
-      id: String(r.id),
-      actorId: r.actor_id ? String(r.actor_id) : null,
-      action: String(r.action),
-      targetId: r.target_id ? String(r.target_id) : null,
-      instituteId: r.institute_id ? String(r.institute_id) : null,
-      createdAt: String(r.created_at),
-    }));
-  } catch {
-    return [];
-  }
 }

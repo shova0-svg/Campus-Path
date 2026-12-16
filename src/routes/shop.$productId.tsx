@@ -199,13 +199,14 @@ function ProductDetail() {
 
   return (
     <PageFrame>
-      <main className="w-full space-y-4">
+      <div className="w-full space-y-4">
         <div className="flex items-center gap-2">
-          <Link to="/shop" aria-label="Back to shop">
-            <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
+          <Button variant="ghost" size="sm" asChild className="-ml-2 text-muted-foreground">
+            <Link to="/shop">
               <ArrowLeft /> <span className="hidden sm:inline">Back to shop</span>
-            </Button>
-          </Link>
+              <span className="sr-only sm:hidden">Back to shop</span>
+            </Link>
+          </Button>
           <Button
             variant="ghost"
             size="icon"
@@ -358,7 +359,7 @@ function ProductDetail() {
             )}
           </section>
         </div>
-      </main>
+      </div>
 
       <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 gap-2 rounded-2xl border border-border bg-card/95 p-2 shadow-[var(--shadow-float)] backdrop-blur">
         <Button

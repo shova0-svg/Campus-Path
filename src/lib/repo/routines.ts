@@ -26,30 +26,3 @@ export async function listRoutines(): Promise<ClassRoutine[]> {
     } as ClassRoutine;
   });
 }
-
-export async function upsertRoutineRow(routine: ClassRoutine): Promise<ClassRoutine> {
-  const { instituteId, ...data } = routine;
-  const { data: row, error } = await db
-    .from("routines")
-    .upsert({
-      id: routine.id,
-      institute_id: instituteId,
-      department: routine.department,
-      semester: routine.semester,
-      group: "",
-      shift: routine.shift,
-      data,
-    })
-    .select()
-    .single();
-  if (error) throw error;
-  return {
-    ...routine,
-    instituteId: (row as Row).institute_id,
-  };
-}
-
-export async function removeRoutineRow(id: string): Promise<void> {
-  const { error } = await db.from("routines").delete().eq("id", id);
-  if (error) throw error;
-}

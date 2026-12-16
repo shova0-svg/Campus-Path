@@ -70,14 +70,14 @@ function UpdatesPage() {
 
   return (
     <PageFrame>
-      <main className="w-full space-y-4">
+      <div className="w-full space-y-4">
         <div className="flex items-center justify-between">
           <Button variant="ghost" size="sm" asChild className="-ml-2 text-muted-foreground">
             <Link to="/">
               <ArrowLeft /> Home
             </Link>
           </Button>
-          <span className="text-xs font-semibold text-primary">Class Updates / ক্লাস আপডেট</span>
+          <h1 className="text-xs font-semibold text-primary">Class Updates / ক্লাস আপডেট</h1>
         </div>
 
         {!profile ? (
@@ -160,7 +160,7 @@ function UpdatesPage() {
             )}
           </>
         )}
-      </main>
+      </div>
     </PageFrame>
   );
 }

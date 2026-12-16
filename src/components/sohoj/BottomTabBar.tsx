@@ -9,17 +9,16 @@ export type BottomTabId = "home" | "feedback" | "shop" | "cr" | "profile" | "adm
 interface Tab {
   id: BottomTabId;
   labelKey: TranslationKey;
-  ariaLabelKey: TranslationKey;
   icon: typeof House;
 }
 
 const TABS: Tab[] = [
-  { id: "home", labelKey: "navHome", ariaLabelKey: "navHome", icon: House },
-  { id: "feedback", labelKey: "navFeedback", ariaLabelKey: "sendFeedback", icon: MessageSquare },
-  { id: "shop", labelKey: "navShop", ariaLabelKey: "navShop", icon: Store },
-  { id: "cr", labelKey: "navCr", ariaLabelKey: "navCr", icon: ClipboardCheck },
-  { id: "profile", labelKey: "navProfile", ariaLabelKey: "account", icon: UserRound },
-  { id: "admin", labelKey: "navAdmin", ariaLabelKey: "navAdmin", icon: ShieldCheck },
+  { id: "home", labelKey: "navHome", icon: House },
+  { id: "feedback", labelKey: "navFeedback", icon: MessageSquare },
+  { id: "shop", labelKey: "navShop", icon: Store },
+  { id: "cr", labelKey: "navCr", icon: ClipboardCheck },
+  { id: "profile", labelKey: "navProfile", icon: UserRound },
+  { id: "admin", labelKey: "navAdmin", icon: ShieldCheck },
 ];
 
 interface Props {
@@ -71,7 +70,6 @@ export function BottomTabBar({ active, isAdmin, isCr, onSelect }: Props) {
               <li key={tab.id} className="min-w-0 flex-1">
                 <button
                   type="button"
-                  aria-label={t(tab.ariaLabelKey)}
                   aria-current={selected ? "page" : undefined}
                   onClick={() => onSelect(tab.id)}
                   className={cn(

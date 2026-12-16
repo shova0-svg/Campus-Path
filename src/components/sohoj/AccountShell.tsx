@@ -56,7 +56,7 @@ export function AccountShell({
           </div>
         </aside>
 
-        <main className="w-full max-w-[720px] space-y-5">
+        <div className="w-full max-w-[720px] space-y-5">
           <header className="flex items-center gap-2">
             <Link to={backTo} aria-label={backLabel ?? t("backToAccount")} className="lg:hidden">
               <Button variant="ghost" size="sm" className="-ml-2 gap-1 text-muted-foreground">
@@ -75,7 +75,7 @@ export function AccountShell({
           </div>
 
           {children}
-        </main>
+        </div>
       </div>
     </PageFrame>
   );

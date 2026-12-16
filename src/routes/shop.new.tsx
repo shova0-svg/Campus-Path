@@ -256,16 +256,17 @@ function NewProduct() {
 
   return (
     <PageFrame>
-      <main className="w-full space-y-4">
+      <div className="w-full space-y-4">
         <div className="flex items-center gap-2">
-          <Link to="/shop" aria-label="Back to shop">
-            <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
+          <Button variant="ghost" size="sm" asChild className="-ml-2 text-muted-foreground">
+            <Link to="/shop">
               <ArrowLeft /> <span className="hidden sm:inline">Shop</span>
-            </Button>
-          </Link>
-          <span className="ml-auto text-xs font-semibold text-primary">
+              <span className="sr-only sm:hidden">Back to shop</span>
+            </Link>
+          </Button>
+          <h1 className="ml-auto text-xs font-semibold text-primary">
             {isEdit ? "Edit item / আইটেম সম্পাদনা" : "Add product / আইটেম যোগ করুন"}
-          </span>
+          </h1>
         </div>
 
         <section className="space-y-3 rounded-3xl border border-border bg-card p-4 shadow-[var(--shadow-card)]">
@@ -307,7 +308,7 @@ function NewProduct() {
               maxLength={2000}
               rows={4}
               placeholder="অবস্থা, ব্যবহার, বইয়ের ক্লাস ইত্যাদি…"
-              className="mt-1 w-full rounded-xl border border-input bg-background p-3 text-sm outline-none focus:border-ring"
+              className="mt-1 w-full rounded-xl border border-input bg-background p-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             />
           </div>
 
@@ -472,7 +473,7 @@ function NewProduct() {
             Meet on campus and pay in person — no in-app payment.
           </p>
         </section>
-      </main>
+      </div>
     </PageFrame>
   );
 }

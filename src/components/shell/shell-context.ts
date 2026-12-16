@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext } from "react";
 import type { BottomTabId } from "@/components/sohoj/BottomTabBar";
 
 export interface ShellContextValue {
@@ -7,8 +7,3 @@ export interface ShellContextValue {
 }
 
 export const ShellContext = createContext<ShellContextValue | null>(null);
-
-/** Reads the active bottom-tab id. */
-export function useShell(): ShellContextValue {
-  return useContext(ShellContext) ?? { activeTab: "home" };
-}

@@ -41,7 +41,10 @@ export function Logo({
   }
 
   return (
-    <span className={cn("inline-flex items-center gap-2.5", className)} aria-label="Campus Path">
+    // No aria-label here: the wordmark text below already reads "Campus Path",
+    // so the visible text can be the accessible name. An aria-label that does
+    // not contain the visible text is a WCAG 2.5.3 failure.
+    <span className={cn("inline-flex items-center gap-2.5", className)}>
       <img
         src="/brand/campus-path-icon.svg"
         alt={alt}

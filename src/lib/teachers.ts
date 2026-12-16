@@ -32,25 +32,8 @@ export const TEACHER_SOURCE = "https://rajshahi.polytech.gov.bd/views/teacher-li
 
 export type TeacherStore = Record<string, Teacher[]>;
 
-export const TEACHERS_STORE_KEY = "sohoj-rasta-teachers-v1";
-
 export function defaultTeacherStore(): TeacherStore {
   return { rpi: [...TEACHERS] };
-}
-
-export function parseTeacherStore(saved: string | null): TeacherStore {
-  const store = defaultTeacherStore();
-  if (!saved) return store;
-  try {
-    const parsed: unknown = JSON.parse(saved);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return store;
-    for (const [id, list] of Object.entries(parsed as Record<string, unknown>)) {
-      if (Array.isArray(list)) store[id] = list as Teacher[];
-    }
-  } catch {
-    /* ignore broken storage */
-  }
-  return store;
 }
 
 export function teacherId(t: Teacher): string {

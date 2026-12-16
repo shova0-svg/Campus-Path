@@ -19,9 +19,9 @@ export const Route = createFileRoute("/teachers")({
 function TeachersPage() {
   return (
     <PageFrame>
-      <main className="w-full">
+      <div className="w-full">
         <TeacherDirectory instituteName={INSTITUTES[0].name} />
-      </main>
+      </div>
     </PageFrame>
   );
 }

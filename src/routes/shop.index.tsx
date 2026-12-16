@@ -171,11 +171,11 @@ function ShopHome() {
       <div className="sticky top-0 z-30 border-b border-border bg-background/95 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
         <div className="shell-container">
           <div className="flex items-center gap-2">
-            <Link to="/" aria-label="Back to home">
-              <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back to home">
+            <Button variant="ghost" size="icon" asChild className="-ml-2">
+              <Link to="/" aria-label="Back to home">
                 <ArrowLeft />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             <div className="relative min-w-0 flex-1">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -209,7 +209,7 @@ function ShopHome() {
         </div>
       </div>
 
-      <main className="shell-container space-y-4 pt-4">
+      <div className="shell-container space-y-4 pt-4">
         <section className="rounded-2xl bg-hero px-4 py-4 text-primary-foreground">
           <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald">
             <Store className="size-3.5" /> Campus Shop
@@ -338,7 +338,7 @@ function ShopHome() {
             )}
           </div>
         </div>
-      </main>
+      </div>
 
       <Link
         to="/shop/new"

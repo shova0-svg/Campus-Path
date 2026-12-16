@@ -225,7 +225,7 @@ function CrPage() {
   if (!isCr || !assignment) {
     return (
       <PageFrame>
-        <main className="w-full rounded-3xl border border-border bg-card p-8 text-center shadow-[var(--shadow-card)]">
+        <div className="w-full rounded-3xl border border-border bg-card p-8 text-center shadow-[var(--shadow-card)]">
           <p className="text-3xl">📋</p>
           <h1 className="mt-3 font-display text-xl font-semibold">আপনি CR নন</h1>
           <p className="mt-1 text-sm text-muted-foreground">You are not a CR for any class.</p>
@@ -234,7 +234,7 @@ function CrPage() {
               <ArrowLeft /> Home
             </Link>
           </Button>
-        </main>
+        </div>
       </PageFrame>
     );
   }
@@ -251,7 +251,7 @@ function CrPage() {
       {/* On a desktop the CR tools sit in a right rail beside the posted
           updates (DESIGN.md §11.8). On a phone they stack above them. */}
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <main className="w-full space-y-4 lg:order-1 lg:max-w-[680px]">
+        <div className="w-full space-y-4 lg:order-1 lg:max-w-[680px]">
           <div className="flex items-center justify-between">
             <Button variant="ghost" size="sm" asChild className="-ml-2 text-muted-foreground">
               <Link to="/">
@@ -297,7 +297,7 @@ function CrPage() {
               </SelectContent>
             </Select>
           )}
-        </main>
+        </div>
 
         {/* The CR tools rail. On a desktop it docks to the right of the posted
             updates; on a phone it stacks above them. */}
@@ -412,7 +412,7 @@ function CrPage() {
           </section>
         </aside>
 
-        <main className="w-full space-y-4 lg:order-1 lg:max-w-[680px]">
+        <div className="w-full space-y-4 lg:order-1 lg:max-w-[680px]">
           <section className="space-y-2">
             <h2 className="text-sm font-semibold">Your posted updates ({shown.length})</h2>
             {shown.length === 0 ? (
@@ -541,7 +541,7 @@ function CrPage() {
               </>
             )}
           </section>
-        </main>
+        </div>
       </div>
 
       <AlertDialog open={pendingDelete !== null} onOpenChange={(o) => !o && setPendingDelete(null)}>

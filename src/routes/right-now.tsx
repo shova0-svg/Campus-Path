@@ -18,9 +18,9 @@ export const Route = createFileRoute("/right-now")({
 function RightNowPage() {
   return (
     <PageFrame>
-      <main className="w-full">
+      <div className="w-full">
         <LiveClasses />
-      </main>
+      </div>
     </PageFrame>
   );
 }

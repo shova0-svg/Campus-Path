@@ -695,7 +695,7 @@ export function HomeRoute() {
             free to use the full container width instead of a phone shape.
             A signed-in student also gets a wider frame, because the dashboard
             needs room for its two columns. */}
-        <main
+        <div
           className={
             user
               ? "w-full max-w-md bg-background pb-[env(safe-area-inset-bottom)] md:max-w-3xl md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-float)] lg:max-w-none lg:rounded-[2rem]"
@@ -1186,7 +1186,7 @@ export function HomeRoute() {
             </p>
           </div>
           <AskCampusAi instituteId={institute.id} />
-        </main>
+        </div>
 
         <QrScannerDialog open={qrOpen} onOpenChange={setQrOpen} onDetected={handleQrDetected} />
         {isAdmin && adminEmail && (

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/brand/Logo";
+import { SkipToContent } from "@/components/brand/SkipToContent";
 import { GoogleLogo } from "@/components/sohoj/GoogleLogo";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -126,6 +127,9 @@ function AuthPage() {
 
   return (
     <div className="min-h-dvh bg-background lg:grid lg:grid-cols-[45%_55%]">
+      {/* First tab stop: lets a keyboard user jump past the brand panel. */}
+      <SkipToContent targetId="auth-content" label={copy.nav.skipToContent} />
+
       {/* ---------- brand panel ---------- */}
       <aside className="relative flex flex-col justify-between overflow-hidden bg-[#081628] px-6 py-7 text-white lg:px-10 lg:py-10">
         <div
@@ -147,9 +151,12 @@ function AuthPage() {
         </div>
 
         <div className="relative mt-10 hidden lg:mt-0 lg:block">
-          <h1 className="font-display text-4xl font-semibold leading-[1.08] tracking-tight xl:text-5xl">
+          {/* The brand panel is hidden below `lg`, so it cannot carry the page
+              heading — the form heading is the page h1. This keeps the visual
+              weight of the brand headline without a second h1. */}
+          <p className="font-display text-4xl font-semibold leading-[1.08] tracking-tight xl:text-5xl">
             {copy.hero.headline}
-          </h1>
+          </p>
           <p className="font-display mt-2 text-2xl font-semibold leading-tight text-[#F0CC76]">
             {copy.hero.headlineBangla}
           </p>
@@ -175,7 +182,7 @@ function AuthPage() {
       </aside>
 
       {/* ---------- form panel ---------- */}
-      <main className="relative flex flex-col">
+      <main id="auth-content" tabIndex={-1} className="relative flex flex-col">
         {/* Language switch, top-right of the form panel. */}
         <div className="flex justify-end px-5 pt-5 lg:px-8 lg:pt-6">
           <button
@@ -211,7 +218,7 @@ function AuthPage() {
 
             <div className="rounded-3xl bg-card p-5 shadow-[var(--shadow-card)] lg:shadow-none lg:p-0">
               <div className="mb-5 text-center lg:text-left">
-                <h2 className="text-xl font-bold leading-tight">{heading}</h2>
+                <h1 className="text-xl font-bold leading-tight">{heading}</h1>
                 <p className="font-bangla mt-1 text-sm text-muted-foreground">{subheading}</p>
               </div>
 

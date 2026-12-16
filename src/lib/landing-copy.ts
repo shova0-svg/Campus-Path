@@ -36,6 +36,7 @@ export interface LandingCopy {
     faq: string;
     install: string;
     googleCta: string;
+    skipToContent: string;
   };
   hero: {
     eyebrow: string;
@@ -71,6 +72,7 @@ const EN: LandingCopy = {
     faq: "FAQ",
     install: "Install",
     googleCta: "Continue with Google",
+    skipToContent: "Skip to content",
   },
   hero: {
     eyebrow: "For polytechnic students in Bangladesh",
@@ -231,6 +233,7 @@ const BN: LandingCopy = {
     faq: "সাধারণ প্রশ্ন",
     install: "ইনস্টল",
     googleCta: "Google দিয়ে শুরু করুন",
+    skipToContent: "মূল অংশে যান",
   },
   hero: {
     eyebrow: "বাংলাদেশের পলিটেকনিক শিক্ষার্থীদের জন্য",

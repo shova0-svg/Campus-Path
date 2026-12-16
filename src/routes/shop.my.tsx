@@ -215,11 +215,11 @@ function MyShop() {
       <div className="sticky top-0 z-30 border-b border-border bg-background/95 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
         <div className="shell-container">
           <div className="flex items-center gap-2">
-            <Link to="/shop" aria-label="Back to shop">
-              <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back to shop">
+            <Button variant="ghost" size="icon" asChild className="-ml-2">
+              <Link to="/shop" aria-label="Back to shop">
                 <ArrowLeft />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             <h1 className="min-w-0 flex-1 truncate text-sm font-bold">My Shop / আমার দোকান</h1>
             <Button variant="outline" size="icon" aria-label="Reload" onClick={() => void load()}>
               <RefreshCw className={loading ? "animate-spin" : ""} />
@@ -257,7 +257,7 @@ function MyShop() {
         </div>
       </div>
 
-      <main className="shell-container space-y-4 pt-4">
+      <div className="shell-container space-y-4 pt-4">
         {loadError && (
           <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-center">
             <p className="text-[11px] text-destructive">{loadError}</p>
@@ -490,7 +490,7 @@ function MyShop() {
             )}
           </>
         )}
-      </main>
+      </div>
 
       <Dialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <DialogContent className="max-w-sm">

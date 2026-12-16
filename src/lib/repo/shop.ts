@@ -3,7 +3,6 @@ import { SHOP_BUCKET, compressForUpload, shopImageUrl } from "@/lib/shop-image";
 import {
   MAX_IMAGES,
   type ProductInput,
-  type ShopBan,
   type ShopCategory,
   type ShopCondition,
   type ShopFilters,
@@ -62,11 +61,6 @@ function fromRow(row: Row): ShopProduct {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
-}
-
-export function isMissingShopTable(error: unknown): boolean {
-  const code = (error as { code?: string })?.code;
-  return code === "PGRST205" || code === "42P01" || code === "404";
 }
 
 export interface ProductPage {
@@ -328,80 +322,7 @@ export async function listProductSellers(): Promise<{ id: string; name: string; 
   }
 }
 
-export async function listBans(instituteId?: string): Promise<ShopBan[]> {
-  try {
-    let query = db.from("shop_bans").select("*").order("created_at", { ascending: false });
-    if (instituteId) query = query.eq("institute_id", instituteId);
-    const { data, error } = await query;
-    if (error) throw error;
-    return (data ?? []).map((r) => ({
-      userId: String(r.user_id),
-      instituteId: String(r.institute_id ?? ""),
-      reason: String(r["reason"] ?? ""),
-      createdAt: String(r["created_at"]),
-    }));
-  } catch {
-    return [];
-  }
-}
-
-export async function banUser(input: {
-  userId: string;
-  instituteId: string;
-  reason: string;
-}): Promise<void> {
-  const { error } = await db.from("shop_bans").insert({
-    user_id: input.userId,
-    institute_id: input.instituteId,
-    reason: input.reason.trim(),
-  });
-  if (error) throw error;
-}
-
-export async function unbanUser(userId: string): Promise<void> {
-  const { error } = await db.from("shop_bans").delete().eq("user_id", userId);
-  if (error) throw error;
-}
-
 /* ---------------- Shop profile ---------------- */
-
-export interface ShopProfileRow {
-  user_id: string;
-  shop_name: string;
-  avatar_url: string | null;
-  bio: string;
-  phone: string;
-  whatsapp: string | null;
-  institute_id: string;
-  department: string;
-  semester: number | null;
-  is_verified: boolean;
-  total_sold: number;
-  show_phone: boolean;
-  created_at: string;
-}
-
-export async function getMyShopProfile(): Promise<import("@/lib/shop").ShopProfile | null> {
-  const { data, error } = await db.from("shop_profiles").select("*").maybeSingle();
-  if (error) throw error;
-  if (!data) return null;
-  const r = data as ShopProfileRow;
-  return {
-    userId: r.user_id,
-    shopName: r.shop_name,
-    ...(r.avatar_url ? { avatarUrl: r.avatar_url } : {}),
-    bio: r.bio,
-    phone: r.phone,
-    ...(r.whatsapp ? { whatsapp: r.whatsapp } : {}),
-    instituteId: r.institute_id,
-    department: r.department,
-    ...(r.semester != null ? { semester: r.semester } : {}),
-    isVerified: r.is_verified,
-    totalSold: r.total_sold,
-    showPhone: r.show_phone,
-    createdAt: r.created_at,
-  };
-}
 
 export async function saveShopProfile(input: {
   shopName: string;
@@ -432,52 +353,10 @@ export async function saveShopProfile(input: {
   if (error) throw error;
 }
 
-export async function getShopPublicProfile(userId: string) {
-  try {
-    const { data, error } = await db.rpc("shop_public_profile", { _seller: userId });
-    if (error) throw error;
-    return (data ?? [])[0] ?? null;
-  } catch {
-    return null;
-  }
-}
-
-export async function getSellerContact(
-  userId: string,
-): Promise<{ phone: string; whatsapp?: string } | null> {
-  try {
-    const { data, error } = await db.rpc("shop_seller_contact", { _seller: userId });
-    if (error) throw error;
-    const row = (data ?? [])[0] as { phone: string; whatsapp: string | null } | undefined;
-    if (!row) return null;
-    return { phone: row.phone, ...(row.whatsapp ? { whatsapp: row.whatsapp } : {}) };
-  } catch {
-    return null;
-  }
-}
-
-export async function uploadShopAvatar(userId: string, file: File): Promise<string> {
-  const { blob, type } = await compressForUpload(file);
-  if (!blob || blob.size === 0) throw new Error("Empty image / ছবি খালি");
-  const ext = type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
-  const path = `${userId}/avatar-${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage
-    .from(BUCKET)
-    .upload(path, blob, { contentType: type, upsert: false });
-  if (error) throw error;
-  return path;
-}
-
 /* ---------------- Images ---------------- */
 
 /** Deprecated name kept for callers; all screens use the shared helper. */
 export const imageUrl = shopImageUrl;
-
-/** Kept for existing callers; delegates to the validated shared compressor. */
-export async function compressImage(file: File): Promise<Blob> {
-  const { blob } = await compressForUpload(file);
-  return blob;
-}
 
 export async function uploadShopImages(userId: string, files: File[]): Promise<string[]> {
   const paths: string[] = [];

@@ -121,10 +121,6 @@ export async function listNotifications(unreadOnly = false): Promise<Notificatio
   }
 }
 
-export async function unreadNotificationCount(): Promise<number> {
-  return (await listNotifications(true)).length;
-}
-
 export async function markNotificationRead(id: string): Promise<void> {
   const { error } = await db
     .from("notifications")

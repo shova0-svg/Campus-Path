@@ -62,13 +62,6 @@ export interface ShopReport {
   createdAt: string;
 }
 
-export interface ShopBan {
-  userId: string;
-  instituteId: string;
-  reason: string;
-  createdAt: string;
-}
-
 export interface ProductInput {
   title: string;
   description: string;
@@ -279,10 +272,6 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
 export function whatsappLink(phone: string, message = "Hi, is this item still available?"): string {
   const digits = phone.replace(/[^0-9]/g, "");
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
-}
-
-export function fileSizeLabel(bytes: number): string {
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 export interface ShopProfile {

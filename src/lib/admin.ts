@@ -24,7 +24,6 @@ export function isAdminEmail(email: string | null | undefined): boolean {
 /** Hard cap of sub admins per polytechnic, mirrored by the DB trigger. */
 export const MAX_SUB_ADMINS_PER_INSTITUTE = 2;
 export const MAX_ADMINS_PER_INSTITUTE = MAX_SUB_ADMINS_PER_INSTITUTE;
-export const ADMINS_STORE_KEY = "sohoj-rasta-admins-v1";
 
 export interface AdminAccount {
   email: string;
@@ -134,8 +133,6 @@ export function removeInstituteAdmin(accounts: AdminAccount[], email: string): A
 
 export type BuildingStore = Record<string, Building[]>;
 
-export const BUILDINGS_STORE_KEY = "sohoj-rasta-buildings-v1";
-
 export function defaultBuildingStore(): BuildingStore {
   const store: BuildingStore = {};
   for (const inst of INSTITUTES) store[inst.id] = [...inst.buildings];
@@ -182,10 +179,6 @@ export function deleteBuilding(
 /* ---------------- Room store (per institute, saved in localStorage) ---------------- */
 
 export type LocationStore = Record<string, CampusLocation[]>;
-
-export const STORE_KEY = "sohoj-rasta-locations-v2";
-export const LEGACY_CUSTOM_KEY = "sohoj-rasta-custom-locations";
-export const ADMIN_SESSION_KEY = "sohoj-rasta-admin-session";
 
 export function defaultStore(legacyCustom: LocationStore = {}): LocationStore {
   const store: LocationStore = {};

@@ -116,8 +116,6 @@
   /* Layout containers — the content column never stretches. */
   --container-app: 1280px;
   --container-wide: 1440px;
-  --container-text: 720px;
-
   /* Spacing — 4px base. */
   --spacing-1: 4px;
   --spacing-2: 8px;
@@ -160,7 +158,6 @@
     0 4px 12px -6px oklch(0.379 0.146 265.5 / 0.12);
   --shadow-glow: 0 0 0 4px oklch(0.696 0.17 162.5 / 0.18);
 
-  --animate-pulse-ring: pulse-ring 1.8s ease-out infinite;
   --animate-scan-line: scan-line 1.5s ease-in-out infinite;
   --animate-dash: dash 1.2s linear infinite;
   --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -355,6 +352,14 @@
     outline-offset: 3px;
   }
 
+  /* The app shell has a sticky top bar and the public pages a sticky header.
+     When the browser scrolls a focused element into view it can land underneath
+     them, which hides the focus ring. The scroll margin keeps it clear. */
+  :where(a, button, input, select, textarea, summary, [tabindex]) {
+    scroll-margin-top: 5rem;
+    scroll-margin-bottom: 5rem;
+  }
+
   /* Bangla needs more line height than Latin — its glyphs carry more vertical
      detail at the same nominal size. */
   .font-bangla,
@@ -505,15 +510,6 @@ a[href*="lovable.dev" i] {
   .shell-container {
     max-width: var(--container-wide);
   }
-}
-
-/* Long-form text only. Bangla runs wider, so it gets a tighter measure. */
-@utility measure {
-  max-width: 65ch;
-}
-
-@utility measure-bn {
-  max-width: 45ch;
 }
 
 /* A scrollable region that never traps the page scroll on touch devices. */

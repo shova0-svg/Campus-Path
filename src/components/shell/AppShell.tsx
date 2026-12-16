@@ -102,6 +102,10 @@ export function AppShell({ children, activeTab, onTabSelect, isAdmin, isCr, onAc
 
         <main
           id="main-content"
+          // The skip link targets this element by fragment. Without an
+          // explicit tabindex the browser cannot move focus to it, and the
+          // skip link silently does nothing.
+          tabIndex={-1}
           className="flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0"
         >
           {children}

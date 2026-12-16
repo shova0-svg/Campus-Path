@@ -47,14 +47,14 @@ function WishlistPage() {
       <div className="sticky top-0 z-30 border-b border-border bg-background/95 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur">
         <div className="shell-container">
           <div className="flex items-center gap-2">
-            <Link to="/shop" aria-label="Back to shop">
-              <Button variant="ghost" size="icon" className="-ml-2" aria-label="Back to shop">
+            <Button variant="ghost" size="icon" asChild className="-ml-2">
+              <Link to="/shop" aria-label="Back to shop">
                 <ArrowLeft />
-              </Button>
-            </Link>
-            <span className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-primary">
+              </Link>
+            </Button>
+            <h1 className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-primary">
               <Heart className="size-4" /> Wishlist / পছন্দ
-            </span>
+            </h1>
           </div>
           <div className="mt-2 flex gap-1 rounded-xl bg-muted p-1">
             {SEGMENTS.map((s) => (
@@ -69,7 +69,7 @@ function WishlistPage() {
           </div>
         </div>
       </div>
-      <main className="shell-container pt-4">
+      <div className="shell-container pt-4">
         {products.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
             No wishlist items yet / এখনো কিছু পছন্দ করা হয়নি।
@@ -86,7 +86,7 @@ function WishlistPage() {
             ))}
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 }

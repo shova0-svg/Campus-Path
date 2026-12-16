@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
+import { SkipToContent } from "@/components/brand/SkipToContent";
 import { GoogleLogo } from "@/components/sohoj/GoogleLogo";
 import { Button } from "@/components/ui/button";
 import { useInstallPrompt } from "@/hooks/use-install-prompt";
@@ -79,6 +80,9 @@ export function LandingPage({ language = "en" }: { language?: LandingLanguage })
 
   return (
     <div className="min-h-dvh bg-[#081628] text-white">
+      {/* First tab stop: lets a keyboard user jump past the header navigation. */}
+      <SkipToContent targetId="landing-content" label={copy.nav.skipToContent} />
+
       {/* Ambient glow. Hidden when the user asks for reduced motion. */}
       <div
         aria-hidden="true"
@@ -150,7 +154,11 @@ export function LandingPage({ language = "en" }: { language?: LandingLanguage })
         </header>
 
         {/* ---------- hero ---------- */}
-        <section className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[1.05fr_.95fr] lg:gap-16 lg:py-16">
+        <section
+          id="landing-content"
+          tabIndex={-1}
+          className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[1.05fr_.95fr] lg:gap-16 lg:py-16"
+        >
           <div className="max-w-2xl">
             <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.28em] text-[#9FD8E6]">
               <Sparkles className="size-3.5" /> {copy.hero.eyebrow}

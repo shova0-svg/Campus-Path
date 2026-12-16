@@ -50,11 +50,6 @@ function fromRow(row: Row): ClassUpdate {
   };
 }
 
-export function isMissingTableError(error: unknown): boolean {
-  const code = (error as { code?: string })?.code;
-  return code === "PGRST205" || code === "42P01" || code === "404";
-}
-
 export async function listForClass(key: ClassKey): Promise<ClassUpdate[]> {
   const { data, error } = await db
     .from("class_updates")

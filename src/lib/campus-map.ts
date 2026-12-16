@@ -62,8 +62,6 @@ export const BUILDING_NODE: Record<string, MapNodeId> = {
   canteen: "canteen",
 };
 
-export const MAP_EDGES = EDGES;
-
 /** Walkway path (list of junctions) from a start point to a building's entrance. */
 export function campusPath(startId: StartPointId, buildingId: string): MapNodeId[] {
   const from = START_NODE[startId];
@@ -87,10 +85,4 @@ export function campusPath(startId: StartPointId, buildingId: string): MapNodeId
   const path: MapNodeId[] = [];
   for (let n: MapNodeId | null = to; n; n = prev.get(n) ?? null) path.unshift(n);
   return path;
-}
-
-export function pathD(nodes: MapNodeId[]): string {
-  return nodes
-    .map((n, i) => `${i === 0 ? "M" : "L"} ${MAP_NODES[n].x} ${MAP_NODES[n].y}`)
-    .join(" ");
 }
