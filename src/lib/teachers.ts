@@ -190,6 +190,17 @@ export function groupTeachers(
   ];
 }
 
+/** The faculty group a teacher belongs to, for the admin table's Group column. */
+export function teacherGroupLabel(t: Teacher): string {
+  const key =
+    String(t.facultyKey ?? "").trim() ||
+    String(t.department ?? "")
+      .trim()
+      .toLowerCase() ||
+    "other";
+  return t.faculty ?? key;
+}
+
 export function searchTeachers(list: Teacher[], q: string): Teacher[] {
   const needle = q.trim().toLowerCase();
   if (!needle) return list;

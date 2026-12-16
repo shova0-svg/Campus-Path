@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { RowActionMenu } from "@/components/shell/RowActionMenu";
 import {
   Dialog,
   DialogContent,
@@ -60,6 +61,9 @@ const STATUS_FILTERS: { id: ShopStatus | "all"; label: string }[] = [
 function MyShop() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  // The user id, not the user object. Depending on the object would re-run
+  // the load whenever the identity object is recreated.
+  const userId = user?.id ?? "";
 
   const [tab, setTab] = useState<Tab>("listings");
   const [products, setProducts] = useState<ShopProduct[]>([]);
@@ -75,11 +79,11 @@ function MyShop() {
   }, [authLoading, user]);
 
   const load = useCallback(async () => {
-    if (!user) return;
+    if (!userId) return;
     setLoading(true);
     setLoadError("");
     try {
-      const [mine, incoming] = await Promise.all([listMyProducts(user.id), listIncomingRequests()]);
+      const [mine, incoming] = await Promise.all([listMyProducts(userId), listIncomingRequests()]);
       setProducts(mine);
       setRequests(incoming);
     } catch (e) {
@@ -92,7 +96,7 @@ function MyShop() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     void load();
@@ -334,11 +338,13 @@ function MyShop() {
                     </div>
                     <div className="flex shrink-0 flex-col items-end justify-between gap-1">
                       <div className="flex gap-1">
+                        {/* The phone keeps the two buttons side by side; a wider
+                            screen collapses them into one menu. */}
                         <Button
                           variant="ghost"
                           size="icon"
                           aria-label={`Edit ${p.title}`}
-                          className="size-8"
+                          className="size-9 lg:hidden"
                           onClick={() => navigate({ to: "/shop/new", search: { edit: p.id } })}
                         >
                           <Pencil className="size-4" />
@@ -347,11 +353,26 @@ function MyShop() {
                           variant="ghost"
                           size="icon"
                           aria-label={`Delete ${p.title}`}
-                          className="size-8 text-destructive"
+                          className="size-9 text-destructive lg:hidden"
                           onClick={() => setDeleting(p)}
                         >
                           <Trash2 className="size-4" />
                         </Button>
+                        <RowActionMenu
+                          label={`Actions for ${p.title}`}
+                          className="hidden lg:inline-flex"
+                          actions={[
+                            {
+                              label: "Edit",
+                              onSelect: () => navigate({ to: "/shop/new", search: { edit: p.id } }),
+                            },
+                            {
+                              label: "Delete",
+                              destructive: true,
+                              onSelect: () => setDeleting(p),
+                            },
+                          ]}
+                        />
                       </div>
                       {p.status === "sold" ? (
                         <Button

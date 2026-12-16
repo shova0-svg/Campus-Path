@@ -248,287 +248,301 @@ function CrPage() {
 
   return (
     <PageFrame>
-      <main className="w-full space-y-4">
-        <div className="flex items-center justify-between">
-          <Button variant="ghost" size="sm" asChild className="-ml-2 text-muted-foreground">
-            <Link to="/">
-              <ArrowLeft /> Home
-            </Link>
-          </Button>
-          <span className="rounded-full bg-primary-soft px-2.5 py-1 text-[10px] font-bold text-primary">
-            CR SECTION
-          </span>
-        </div>
-
-        {!online && (
-          <div
-            role="status"
-            className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive"
-            style={{ marginTop: "env(safe-area-inset-top)" }}
-          >
-            ইন্টারনেট সংযোগ নেই — আবার চেষ্টা করা হচ্ছে / No internet connection — retrying…
-          </div>
-        )}
-
-        <section className="rounded-3xl bg-hero px-5 py-5 text-primary-foreground">
-          <h1 className="font-display text-lg font-semibold">
-            CR of {assignment.department} · {ordinal(assignment.semester)} Semester (
-            {assignment.shift === 1 ? "1st" : "2nd"} Shift)
-          </h1>
-          <p className="font-bangla mt-1 text-xs text-primary-foreground/75">
-            ক্লাস আপডেট পোস্ট করুন — শুধু আপনার ক্লাসের শিক্ষার্থীরা দেখতে পাবেন।
-          </p>
-        </section>
-
-        {assignments.length > 1 && (
-          <Select value={String(selected)} onValueChange={(v) => setSelected(Number(v))}>
-            <SelectTrigger className="h-11 rounded-xl bg-card" aria-label="Choose CR class">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {assignments.map((a, i) => (
-                <SelectItem key={a.id} value={String(i)}>
-                  {a.department} · Sem {a.semester} · {a.shift === 1 ? "1st" : "2nd"} Shift
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-
-        <section className="space-y-3 rounded-3xl border border-border bg-card p-4 shadow-[var(--shadow-card)]">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => prefill("off")}>
-              কাল ক্লাস বন্ধ / Class off
+      {/* On a desktop the CR tools sit in a right rail beside the posted
+          updates (DESIGN.md §11.8). On a phone they stack above them. */}
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <main className="w-full space-y-4 lg:order-1 lg:max-w-[680px]">
+          <div className="flex items-center justify-between">
+            <Button variant="ghost" size="sm" asChild className="-ml-2 text-muted-foreground">
+              <Link to="/">
+                <ArrowLeft /> Home
+              </Link>
             </Button>
-            <Button size="sm" variant="outline" onClick={() => prefill("ct")}>
-              কাল CT / CT tomorrow
-            </Button>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Select value={type} onValueChange={(v) => setType(v as UpdateType)}>
-              <SelectTrigger className="h-10 rounded-xl" aria-label="Update type">
-                <SelectValue placeholder="Type / ধরন" />
-              </SelectTrigger>
-              <SelectContent>
-                {UPDATE_TYPES.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={subjectCode} onValueChange={setSubjectCode}>
-              <SelectTrigger
-                className="h-10 rounded-xl [&>span]:truncate"
-                aria-label="Update subject"
-              >
-                <SelectValue placeholder="সব ক্লাস / All classes" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">সব ক্লাস / All classes</SelectItem>
-                {routine?.subjects.map((s) => (
-                  <SelectItem key={s.code} value={s.code}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Input
-              type="date"
-              value={eventDate}
-              onChange={(e) => setEventDate(e.target.value)}
-              aria-label="Event date"
-              className="h-10 rounded-xl"
-            />
-            <Input
-              type="time"
-              value={eventTime}
-              onChange={(e) => setEventTime(e.target.value)}
-              aria-label="Event time"
-              className="h-10 rounded-xl"
-            />
-          </div>
-          {eventDate && (
-            <p className="text-[11px] text-muted-foreground">{visibleUntilLabel(eventDate)}</p>
-          )}
-          <div>
-            <div className="flex justify-between text-[10px] text-muted-foreground">
-              <label htmlFor="cr-title">Title / শিরোনাম</label>
-              <span>{title.length}/100</span>
-            </div>
-            <Input
-              id="cr-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              maxLength={100}
-              className="mt-1 h-10 rounded-xl"
-            />
-          </div>
-          <div>
-            <div className="flex justify-between text-[10px] text-muted-foreground">
-              <label htmlFor="cr-body">Message / বার্তা</label>
-              <span>{body.length}/1000</span>
-            </div>
-            <textarea
-              id="cr-body"
-              ref={bodyRef}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              rows={3}
-              maxLength={1000}
-              placeholder="বার্তা লিখুন / Write a message…"
-              className="mt-1 w-full resize-none overflow-hidden rounded-xl border border-input bg-background p-3 text-sm outline-none focus:border-ring"
-            />
-          </div>
-          <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} />
-            <Zap className="size-3.5 text-amber-500" /> Urgent / জরুরি
-          </label>
-          {notice && (
-            <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-2.5 text-[11px] text-destructive">
-              <span className="flex-1">{notice}</span>
-              <button type="button" aria-label="Dismiss error" onClick={() => setNotice("")}>
-                ✕
-              </button>
-            </div>
-          )}
-          <Button variant="emerald" className="w-full" onClick={post} disabled={busy}>
-            <Send className="size-4" />{" "}
-            {busy ? "Posting…" : editing ? "Save changes" : "Post update"}
-          </Button>
-        </section>
-
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold">Your posted updates ({shown.length})</h2>
-          {shown.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-border p-5 text-center text-xs text-muted-foreground">
-              Ekhono kono update nei.
-            </p>
-          ) : (
-            shown.map((u) => (
-              <div key={u.id} className="rounded-2xl border border-border bg-card p-3">
-                <div className="flex items-start gap-2">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${u.urgent ? "bg-destructive/15 text-destructive" : "bg-primary-soft text-primary"}`}
-                  >
-                    {UPDATE_TYPES.find((t) => t.id === u.type)?.label ?? u.type}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">
-                    {dateLabel(u.eventDate)}
-                  </span>
-                  {u.updatedAt !== u.createdAt && (
-                    <span className="text-[10px] text-muted-foreground">edited</span>
-                  )}
-                </div>
-                <p className="mt-1 whitespace-pre-wrap text-sm font-semibold">{u.title}</p>
-                {u.body && (
-                  <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">
-                    {u.body}
-                  </p>
-                )}
-                <div className="mt-2 flex gap-1">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setEditing(u);
-                      setType(u.type);
-                      setSubjectCode(u.subjectCode ?? "");
-                      setEventDate(u.eventDate ?? "");
-                      setEventTime(u.eventTime ?? "");
-                      setTitle(u.title);
-                      setBody(u.body ?? "");
-                      setUrgent(u.urgent);
-                    }}
-                  >
-                    <Pencil className="size-3.5" /> Edit
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setPendingDelete(u)}>
-                    <Trash2 className="size-3.5 text-destructive" /> Delete
-                  </Button>
-                </div>
-              </div>
-            ))
-          )}
-        </section>
-
-        <section className="space-y-2">
-          <button
-            type="button"
-            onClick={() => setPastOpen((v) => !v)}
-            className="flex w-full items-center justify-between gap-2 rounded-2xl border border-border bg-card px-3.5 py-2.5 text-left"
-          >
-            <span className="text-sm font-semibold">
-              পুরনো আপডেট / Past updates
-              {pastOpen && past.length > 0 && (
-                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                  ({past.length})
-                </span>
-              )}
+            <span className="rounded-full bg-primary-soft px-2.5 py-1 text-[10px] font-bold text-primary">
+              CR SECTION
             </span>
-            <ChevronDown
-              className={`size-4 shrink-0 text-muted-foreground transition-transform ${pastOpen ? "rotate-180" : ""}`}
-            />
-          </button>
-          {pastOpen && (
-            <>
-              {past.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-border p-5 text-center text-xs text-muted-foreground">
-                  কোনো পুরনো আপডেট নেই / No past updates.
-                </p>
-              ) : (
-                past.map((u) => (
-                  <div
-                    key={u.id}
-                    className="rounded-2xl border border-border bg-card/60 p-3 opacity-80"
-                  >
-                    <div className="flex items-start gap-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${u.urgent ? "bg-destructive/15 text-destructive" : "bg-primary-soft text-primary"}`}
-                      >
-                        {UPDATE_TYPES.find((t) => t.id === u.type)?.label ?? u.type}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground">
-                        {dateLabel(u.eventDate)}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground">expired</span>
-                    </div>
-                    <p className="mt-1 whitespace-pre-wrap text-sm font-semibold">{u.title}</p>
-                    {u.body && (
-                      <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">
-                        {u.body}
-                      </p>
-                    )}
-                    <div className="mt-2 flex gap-1">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setEditing(u);
-                          setType(u.type);
-                          setSubjectCode(u.subjectCode ?? "");
-                          setEventDate(u.eventDate ?? "");
-                          setEventTime(u.eventTime ?? "");
-                          setTitle(u.title);
-                          setBody(u.body ?? "");
-                          setUrgent(u.urgent);
-                        }}
-                      >
-                        <Pencil className="size-3.5" /> Edit
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setPendingDelete(u)}>
-                        <Trash2 className="size-3.5 text-destructive" /> Delete
-                      </Button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </>
+          </div>
+
+          {!online && (
+            <div
+              role="status"
+              className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive"
+              style={{ marginTop: "env(safe-area-inset-top)" }}
+            >
+              ইন্টারনেট সংযোগ নেই — আবার চেষ্টা করা হচ্ছে / No internet connection — retrying…
+            </div>
           )}
-        </section>
-      </main>
+
+          <section className="rounded-3xl bg-hero px-5 py-5 text-primary-foreground">
+            <h1 className="font-display text-lg font-semibold">
+              CR of {assignment.department} · {ordinal(assignment.semester)} Semester (
+              {assignment.shift === 1 ? "1st" : "2nd"} Shift)
+            </h1>
+            <p className="font-bangla mt-1 text-xs text-primary-foreground/75">
+              ক্লাস আপডেট পোস্ট করুন — শুধু আপনার ক্লাসের শিক্ষার্থীরা দেখতে পাবেন।
+            </p>
+          </section>
+
+          {assignments.length > 1 && (
+            <Select value={String(selected)} onValueChange={(v) => setSelected(Number(v))}>
+              <SelectTrigger className="h-11 rounded-xl bg-card" aria-label="Choose CR class">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {assignments.map((a, i) => (
+                  <SelectItem key={a.id} value={String(i)}>
+                    {a.department} · Sem {a.semester} · {a.shift === 1 ? "1st" : "2nd"} Shift
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </main>
+
+        {/* The CR tools rail. On a desktop it docks to the right of the posted
+            updates; on a phone it stacks above them. */}
+        <aside className="lg:order-2 lg:w-[380px] lg:shrink-0">
+          <section className="space-y-3 rounded-3xl border border-border bg-card p-4 shadow-[var(--shadow-card)] lg:sticky lg:top-28">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="outline" onClick={() => prefill("off")}>
+                কাল ক্লাস বন্ধ / Class off
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => prefill("ct")}>
+                কাল CT / CT tomorrow
+              </Button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Select value={type} onValueChange={(v) => setType(v as UpdateType)}>
+                <SelectTrigger className="h-10 rounded-xl" aria-label="Update type">
+                  <SelectValue placeholder="Type / ধরন" />
+                </SelectTrigger>
+                <SelectContent>
+                  {UPDATE_TYPES.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={subjectCode} onValueChange={setSubjectCode}>
+                <SelectTrigger
+                  className="h-10 rounded-xl [&>span]:truncate"
+                  aria-label="Update subject"
+                >
+                  <SelectValue placeholder="সব ক্লাস / All classes" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">সব ক্লাস / All classes</SelectItem>
+                  {routine?.subjects.map((s) => (
+                    <SelectItem key={s.code} value={s.code}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                type="date"
+                value={eventDate}
+                onChange={(e) => setEventDate(e.target.value)}
+                aria-label="Event date"
+                className="h-10 rounded-xl"
+              />
+              <Input
+                type="time"
+                value={eventTime}
+                onChange={(e) => setEventTime(e.target.value)}
+                aria-label="Event time"
+                className="h-10 rounded-xl"
+              />
+            </div>
+            {eventDate && (
+              <p className="text-[11px] text-muted-foreground">{visibleUntilLabel(eventDate)}</p>
+            )}
+            <div>
+              <div className="flex justify-between text-[10px] text-muted-foreground">
+                <label htmlFor="cr-title">Title / শিরোনাম</label>
+                <span>{title.length}/100</span>
+              </div>
+              <Input
+                id="cr-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                maxLength={100}
+                className="mt-1 h-10 rounded-xl"
+              />
+            </div>
+            <div>
+              <div className="flex justify-between text-[10px] text-muted-foreground">
+                <label htmlFor="cr-body">Message / বার্তা</label>
+                <span>{body.length}/1000</span>
+              </div>
+              <textarea
+                id="cr-body"
+                ref={bodyRef}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                rows={3}
+                maxLength={1000}
+                placeholder="বার্তা লিখুন / Write a message…"
+                className="mt-1 w-full resize-none overflow-hidden rounded-xl border border-input bg-background p-3 text-sm outline-none focus:border-ring"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={urgent}
+                onChange={(e) => setUrgent(e.target.checked)}
+              />
+              <Zap className="size-3.5 text-amber-500" /> Urgent / জরুরি
+            </label>
+            {notice && (
+              <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-2.5 text-[11px] text-destructive">
+                <span className="flex-1">{notice}</span>
+                <button type="button" aria-label="Dismiss error" onClick={() => setNotice("")}>
+                  ✕
+                </button>
+              </div>
+            )}
+            <Button variant="emerald" className="w-full" onClick={post} disabled={busy}>
+              <Send className="size-4" />{" "}
+              {busy ? "Posting…" : editing ? "Save changes" : "Post update"}
+            </Button>
+          </section>
+        </aside>
+
+        <main className="w-full space-y-4 lg:order-1 lg:max-w-[680px]">
+          <section className="space-y-2">
+            <h2 className="text-sm font-semibold">Your posted updates ({shown.length})</h2>
+            {shown.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border p-5 text-center text-xs text-muted-foreground">
+                Ekhono kono update nei.
+              </p>
+            ) : (
+              shown.map((u) => (
+                <div key={u.id} className="rounded-2xl border border-border bg-card p-3">
+                  <div className="flex items-start gap-2">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${u.urgent ? "bg-destructive/15 text-destructive" : "bg-primary-soft text-primary"}`}
+                    >
+                      {UPDATE_TYPES.find((t) => t.id === u.type)?.label ?? u.type}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {dateLabel(u.eventDate)}
+                    </span>
+                    {u.updatedAt !== u.createdAt && (
+                      <span className="text-[10px] text-muted-foreground">edited</span>
+                    )}
+                  </div>
+                  <p className="mt-1 whitespace-pre-wrap text-sm font-semibold">{u.title}</p>
+                  {u.body && (
+                    <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">
+                      {u.body}
+                    </p>
+                  )}
+                  <div className="mt-2 flex gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setEditing(u);
+                        setType(u.type);
+                        setSubjectCode(u.subjectCode ?? "");
+                        setEventDate(u.eventDate ?? "");
+                        setEventTime(u.eventTime ?? "");
+                        setTitle(u.title);
+                        setBody(u.body ?? "");
+                        setUrgent(u.urgent);
+                      }}
+                    >
+                      <Pencil className="size-3.5" /> Edit
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setPendingDelete(u)}>
+                      <Trash2 className="size-3.5 text-destructive" /> Delete
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </section>
+
+          <section className="space-y-2">
+            <button
+              type="button"
+              onClick={() => setPastOpen((v) => !v)}
+              className="flex w-full items-center justify-between gap-2 rounded-2xl border border-border bg-card px-3.5 py-2.5 text-left"
+            >
+              <span className="text-sm font-semibold">
+                পুরনো আপডেট / Past updates
+                {pastOpen && past.length > 0 && (
+                  <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                    ({past.length})
+                  </span>
+                )}
+              </span>
+              <ChevronDown
+                className={`size-4 shrink-0 text-muted-foreground transition-transform ${pastOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+            {pastOpen && (
+              <>
+                {past.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-border p-5 text-center text-xs text-muted-foreground">
+                    কোনো পুরনো আপডেট নেই / No past updates.
+                  </p>
+                ) : (
+                  past.map((u) => (
+                    <div
+                      key={u.id}
+                      className="rounded-2xl border border-border bg-card/60 p-3 opacity-80"
+                    >
+                      <div className="flex items-start gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${u.urgent ? "bg-destructive/15 text-destructive" : "bg-primary-soft text-primary"}`}
+                        >
+                          {UPDATE_TYPES.find((t) => t.id === u.type)?.label ?? u.type}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">
+                          {dateLabel(u.eventDate)}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">expired</span>
+                      </div>
+                      <p className="mt-1 whitespace-pre-wrap text-sm font-semibold">{u.title}</p>
+                      {u.body && (
+                        <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">
+                          {u.body}
+                        </p>
+                      )}
+                      <div className="mt-2 flex gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setEditing(u);
+                            setType(u.type);
+                            setSubjectCode(u.subjectCode ?? "");
+                            setEventDate(u.eventDate ?? "");
+                            setEventTime(u.eventTime ?? "");
+                            setTitle(u.title);
+                            setBody(u.body ?? "");
+                            setUrgent(u.urgent);
+                          }}
+                        >
+                          <Pencil className="size-3.5" /> Edit
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setPendingDelete(u)}>
+                          <Trash2 className="size-3.5 text-destructive" /> Delete
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </>
+            )}
+          </section>
+        </main>
+      </div>
 
       <AlertDialog open={pendingDelete !== null} onOpenChange={(o) => !o && setPendingDelete(null)}>
         <AlertDialogContent className="max-w-sm rounded-3xl">

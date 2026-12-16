@@ -2,65 +2,37 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
-  Bike,
-  BookOpen,
-  Cpu,
   Heart,
   Package,
   Plus,
   Search,
-  Shirt,
   SlidersHorizontal,
   Store,
-  UtensilsCrossed,
-  Wallet,
   WifiOff,
-  Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ResponsiveSheet } from "@/components/shell/ResponsiveSheet";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ProductCard } from "@/components/sohoj/shop/ProductCard";
+import { ShopFilterPanel } from "@/components/sohoj/shop/ShopFilterPanel";
 import {
-  SHOP_CATEGORIES,
-  SHOP_CONDITIONS,
-  type ShopCategory,
-  type ShopCondition,
-  type ShopProduct,
-  type ShopSort,
-} from "@/lib/shop";
+  CATEGORY_ICONS,
+  EMPTY_SHOP_FILTERS,
+  type ShopFilters,
+} from "@/components/sohoj/shop/shop-filters";
+import { SHOP_CATEGORIES, type ShopProduct } from "@/lib/shop";
 import { currentShopInstitute } from "@/lib/shop-scope";
 import { useConnectivity } from "@/hooks/use-connectivity";
 import { listProducts } from "@/lib/repo/shop";
 import { listWishlistIds, toggleWishlist } from "@/lib/repo/wishlist";
 import { recentProductIds } from "@/lib/shop-recent";
-import { DEPARTMENT_OPTIONS } from "@/lib/teachers";
 import { shopFeedResource } from "@/lib/resources";
+import { useShellViewport } from "@/hooks/use-shell-viewport";
 
 export const Route = createFileRoute("/shop/")({
   head: () => ({ meta: [{ title: "Campus Shop — Campus Path" }] }),
   component: ShopHome,
 });
-
-const CATEGORY_ICONS: Record<ShopCategory, typeof BookOpen> = {
-  books_notes: BookOpen,
-  electronics: Cpu,
-  components_tools: Wrench,
-  stationery: Package,
-  clothing: Shirt,
-  hostel: Package,
-  food: UtensilsCrossed,
-  bikes: Bike,
-  services: Wallet,
-  other: Package,
-};
 
 const SEGMENTS = [
   { to: "/shop", label: "Home" },
@@ -73,12 +45,7 @@ function ShopHome() {
   const institute = currentShopInstitute();
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [category, setCategory] = useState<ShopCategory | "all">("all");
-  const [condition, setCondition] = useState<ShopCondition | "all">("all");
-  const [department, setDepartment] = useState("");
-  const [minPrice, setMinPrice] = useState("");
-  const [maxPrice, setMaxPrice] = useState("");
-  const [sort, setSort] = useState<ShopSort>("newest");
+  const [filters, setFilters] = useState<ShopFilters>(EMPTY_SHOP_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [products, setProducts] = useState<ShopProduct[]>(() => shopFeedResource.get());
   const [loading, setLoading] = useState(true);
@@ -104,17 +71,17 @@ function ShopHome() {
       }
       setBusy(true);
       try {
-        const min = minPrice.trim() === "" ? undefined : Number(minPrice);
-        const max = maxPrice.trim() === "" ? undefined : Number(maxPrice);
+        const min = filters.minPrice.trim() === "" ? undefined : Number(filters.minPrice);
+        const max = filters.maxPrice.trim() === "" ? undefined : Number(filters.maxPrice);
         const result = await listProducts(
           institute,
           {
             query: debounced,
-            ...(category !== "all" ? { category } : {}),
-            ...(condition !== "all" ? { condition } : {}),
+            ...(filters.category !== "all" ? { category: filters.category } : {}),
+            ...(filters.condition !== "all" ? { condition: filters.condition } : {}),
             ...(min !== undefined && Number.isFinite(min) ? { minPrice: min } : {}),
             ...(max !== undefined && Number.isFinite(max) ? { maxPrice: max } : {}),
-            sort,
+            sort: filters.sort,
           },
           nextPage,
           20,
@@ -123,8 +90,8 @@ function ShopHome() {
         if (
           nextPage === 0 &&
           !debounced &&
-          category === "all" &&
-          condition === "all" &&
+          filters.category === "all" &&
+          filters.condition === "all" &&
           min === undefined &&
           max === undefined
         )
@@ -138,7 +105,7 @@ function ShopHome() {
         setBusy(false);
       }
     },
-    [institute, debounced, category, condition, minPrice, maxPrice, sort],
+    [institute, debounced, filters],
   );
 
   useEffect(() => {
@@ -149,8 +116,9 @@ function ShopHome() {
   }, [load]);
 
   const visibleProducts = useMemo(
-    () => (department ? products.filter((p) => p.department === department) : products),
-    [products, department],
+    () =>
+      filters.department ? products.filter((p) => p.department === filters.department) : products,
+    [products, filters.department],
   );
 
   const sections = useMemo(
@@ -254,11 +222,11 @@ function ShopHome() {
           </p>
         </section>
 
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:px-0">
           <button
             type="button"
-            onClick={() => setCategory("all")}
-            className={`grid w-16 shrink-0 place-items-center gap-1 rounded-2xl border p-2 text-[9px] font-semibold ${category === "all" ? "border-emerald bg-emerald-soft text-emerald" : "border-border bg-card text-muted-foreground"}`}
+            onClick={() => setFilters((f) => ({ ...f, category: "all" }))}
+            className={`grid w-16 shrink-0 place-items-center gap-1 rounded-2xl border p-2 text-[9px] font-semibold ${filters.category === "all" ? "border-emerald bg-emerald-soft text-emerald" : "border-border bg-card text-muted-foreground"}`}
           >
             <Package className="size-5" /> All
           </button>
@@ -268,8 +236,8 @@ function ShopHome() {
               <button
                 key={c.id}
                 type="button"
-                onClick={() => setCategory(c.id)}
-                className={`grid w-16 shrink-0 place-items-center gap-1 rounded-2xl border p-2 text-center text-[9px] font-semibold leading-tight ${category === c.id ? "border-emerald bg-emerald-soft text-emerald" : "border-border bg-card text-muted-foreground"}`}
+                onClick={() => setFilters((f) => ({ ...f, category: c.id }))}
+                className={`grid w-16 shrink-0 place-items-center gap-1 rounded-2xl border p-2 text-center text-[9px] font-semibold leading-tight ${filters.category === c.id ? "border-emerald bg-emerald-soft text-emerald" : "border-border bg-card text-muted-foreground"}`}
               >
                 <Icon className="size-5" /> {c.label.split(" / ")[0]}
               </button>
@@ -277,76 +245,99 @@ function ShopHome() {
           })}
         </div>
 
-        {loadError && (
-          <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-center">
-            <p className="text-[11px] text-destructive">{loadError}</p>
-            <Button className="mt-2" size="sm" variant="outline" onClick={() => void load(0)}>
-              Retry / আবার চেষ্টা
-            </Button>
-          </div>
-        )}
+        <div className="flex gap-6">
+          {/* The desktop filter sidebar (DESIGN.md §11.6). On a phone the
+              same panel opens in a bottom sheet instead. */}
+          <aside className="hidden w-60 shrink-0 lg:block">
+            <div className="sticky top-28 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+              <ShopFilterPanel
+                filters={filters}
+                onChange={(next) => {
+                  setFilters(next);
+                  void load(0);
+                }}
+                resultCount={visibleProducts.length}
+              />
+            </div>
+          </aside>
 
-        {!online && (
-          <p className="flex items-center gap-2 rounded-2xl border border-border bg-card p-3 text-[11px] text-muted-foreground">
-            <WifiOff className="size-4" /> Offline — showing cached items / অফলাইন
-          </p>
-        )}
-
-        {loading ? (
-          <div className="grid grid-cols-2 gap-3">
-            {Array.from({ length: 6 }, (_, i) => (
-              <div
-                key={i}
-                className="animate-pulse overflow-hidden rounded-2xl border border-border bg-card"
-              >
-                <div className="aspect-square bg-muted" />
-                <div className="space-y-2 p-3">
-                  <div className="h-3 w-3/4 rounded bg-muted" />
-                  <div className="h-3 w-1/2 rounded bg-muted" />
-                </div>
+          <div className="min-w-0 flex-1 space-y-4">
+            {loadError && (
+              <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-center">
+                <p className="text-[11px] text-destructive">{loadError}</p>
+                <Button className="mt-2" size="sm" variant="outline" onClick={() => void load(0)}>
+                  Retry / আবার চেষ্টা
+                </Button>
               </div>
-            ))}
-          </div>
-        ) : (
-          <>
-            {horizontal("New arrivals / নতুন আইটেম", sections.newArrivals)}
-            {horizontal("Under ৳500 / ৫০০ টাকার কম", sections.under500)}
-            {horizontal("Books & Notes / বই ও নোট", sections.books)}
-            {horizontal("Recently viewed / সম্প্রতি দেখা", sections.recent)}
+            )}
 
-            <section className="space-y-2">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold">All items / সব আইটেম</h2>
-                <span className="text-[10px] text-muted-foreground">
-                  {visibleProducts.length} found
-                </span>
-              </div>
-              {visibleProducts.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-                  No items found / কোনো আইটেম পাওয়া যায়নি।
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-3">
-                  {visibleProducts.map((p) => (
-                    <ProductCard key={p.id} product={p} {...cardProps} />
-                  ))}
-                </div>
-              )}
-              {hasMore && (
-                <div className="flex justify-center pt-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => void load(page + 1, true)}
+            {!online && (
+              <p className="flex items-center gap-2 rounded-2xl border border-border bg-card p-3 text-[11px] text-muted-foreground">
+                <WifiOff className="size-4" /> Offline — showing cached items / অফলাইন
+              </p>
+            )}
+
+            {loading ? (
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-5">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <div
+                    key={i}
+                    className="animate-pulse overflow-hidden rounded-2xl border border-border bg-card"
                   >
-                    {busy ? "Loading…" : "Load more / আরও"}
-                  </Button>
+                    <div className="aspect-square bg-muted" />
+                    <div className="space-y-2 p-3">
+                      <div className="h-3 w-3/4 rounded bg-muted" />
+                      <div className="h-3 w-1/2 rounded bg-muted" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <>
+                {/* The discovery rails only make sense on a phone. On a desktop
+                    the filter sidebar and the full grid do the job. */}
+                <div className="lg:hidden">
+                  {horizontal("New arrivals / নতুন আইটেম", sections.newArrivals)}
+                  {horizontal("Under ৳500 / ৫০০ টাকার কম", sections.under500)}
+                  {horizontal("Books & Notes / বই ও নোট", sections.books)}
+                  {horizontal("Recently viewed / সম্প্রতি দেখা", sections.recent)}
                 </div>
-              )}
-            </section>
-          </>
-        )}
+
+                <section className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold">All items / সব আইটেম</h2>
+                    <span className="text-[10px] text-muted-foreground">
+                      {visibleProducts.length} found
+                    </span>
+                  </div>
+                  {visibleProducts.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+                      No items found / কোনো আইটেম পাওয়া যায়নি।
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-5">
+                      {visibleProducts.map((p) => (
+                        <ProductCard key={p.id} product={p} {...cardProps} />
+                      ))}
+                    </div>
+                  )}
+                  {hasMore && (
+                    <div className="flex justify-center pt-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void load(page + 1, true)}
+                      >
+                        {busy ? "Loading…" : "Load more / আরও"}
+                      </Button>
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+          </div>
+        </div>
       </main>
 
       <Link
@@ -358,73 +349,17 @@ function ShopHome() {
       </Link>
 
       <ResponsiveSheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filters / ফিল্টার">
-        <div className="space-y-3 pt-2">
-          <Select value={condition} onValueChange={(v) => setCondition(v as ShopCondition | "all")}>
-            <SelectTrigger aria-label="Condition">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Any condition</SelectItem>
-              {SHOP_CONDITIONS.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={department} onValueChange={setDepartment}>
-            <SelectTrigger aria-label="Department">
-              <SelectValue placeholder="Department / বিভাগ" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="">All departments</SelectItem>
-              {DEPARTMENT_OPTIONS.map((d) => (
-                <SelectItem key={d.key} value={d.english}>
-                  {d.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <div className="grid grid-cols-2 gap-2">
-            <Input
-              type="number"
-              min={0}
-              value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value)}
-              aria-label="Minimum price"
-              placeholder="Min ৳"
-            />
-            <Input
-              type="number"
-              min={0}
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(e.target.value)}
-              aria-label="Maximum price"
-              placeholder="Max ৳"
-            />
-          </div>
-          <Select value={sort} onValueChange={(v) => setSort(v as ShopSort)}>
-            <SelectTrigger aria-label="Sort">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="newest">Newest / নতুন</SelectItem>
-              <SelectItem value="price_asc">Price low → high</SelectItem>
-              <SelectItem value="price_desc">Price high → low</SelectItem>
-            </SelectContent>
-          </Select>
-          <div className="flex gap-2">
+        <div className="pt-3">
+          <ShopFilterPanel
+            filters={filters}
+            onChange={setFilters}
+            resultCount={visibleProducts.length}
+          />
+          <div className="mt-4 flex gap-2">
             <Button
               variant="outline"
               className="flex-1"
-              onClick={() => {
-                setCategory("all");
-                setCondition("all");
-                setDepartment("");
-                setMinPrice("");
-                setMaxPrice("");
-                setSort("newest");
-              }}
+              onClick={() => setFilters({ ...EMPTY_SHOP_FILTERS, sort: filters.sort })}
             >
               Reset
             </Button>

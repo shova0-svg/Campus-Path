@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { AccountNav } from "@/components/sohoj/AccountNav";
 import { LanguageToggle } from "@/components/sohoj/LanguageToggle";
 import { PageFrame } from "@/components/shell/PageFrame";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -27,30 +28,55 @@ export function AccountShell({
   children: ReactNode;
   headerExtra?: ReactNode;
 }) {
-  const { t } = usePreferences();
+  const { t, language } = usePreferences();
 
   return (
     <PageFrame>
-      <main className="w-full space-y-5">
-        <header className="flex items-center gap-2">
-          <Link to={backTo} aria-label={backLabel ?? t("backToAccount")}>
-            <Button variant="ghost" size="sm" className="-ml-2 gap-1 text-muted-foreground">
-              <ArrowLeft /> <span>{backLabel ?? t("back")}</span>
-            </Button>
-          </Link>
-          <div className="ml-auto flex items-center gap-1.5">
-            {headerExtra}
-            <LanguageToggle />
+      {/* Two panes on a laptop and wider: the settings list on the left, the
+          selected panel on the right (DESIGN.md §11.7). On a phone the list is
+          the previous screen and only the panel shows. */}
+      <div className="flex gap-8">
+        {/* `min-w-60` keeps the list at its full 240px: as a flex child a bare
+            `w-60` would be squeezed by the panel next to it. */}
+        <aside className="hidden w-60 min-w-60 shrink-0 lg:block">
+          <div className="sticky top-28 space-y-4">
+            <div className="rounded-2xl border border-border bg-card p-3 shadow-[var(--shadow-card)]">
+              <p className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                {language === "bn" ? "অ্যাকাউন্ট সেন্টার" : "Account Center"}
+              </p>
+              <AccountNav />
+            </div>
+            <Link
+              to={backTo}
+              aria-label={backLabel ?? t("backToAccount")}
+              className="flex items-center gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="size-3.5" /> <span>{backLabel ?? t("back")}</span>
+            </Link>
           </div>
-        </header>
+        </aside>
 
-        <div className="space-y-1 px-1">
-          <h1 className="font-display text-xl font-semibold">{title}</h1>
-          {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : null}
-        </div>
+        <main className="w-full max-w-[720px] space-y-5">
+          <header className="flex items-center gap-2">
+            <Link to={backTo} aria-label={backLabel ?? t("backToAccount")} className="lg:hidden">
+              <Button variant="ghost" size="sm" className="-ml-2 gap-1 text-muted-foreground">
+                <ArrowLeft /> <span>{backLabel ?? t("back")}</span>
+              </Button>
+            </Link>
+            <div className="ml-auto flex items-center gap-1.5">
+              {headerExtra}
+              <LanguageToggle />
+            </div>
+          </header>
 
-        {children}
-      </main>
+          <div className="space-y-1 px-1">
+            <h1 className="font-display text-xl font-semibold">{title}</h1>
+            {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : null}
+          </div>
+
+          {children}
+        </main>
+      </div>
     </PageFrame>
   );
 }

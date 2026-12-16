@@ -25,6 +25,7 @@ import {
   normalizeMessages,
 } from "../../../supabase/functions/_shared/chat-history";
 import { chatErrorMessage, codeFromHttp, type ChatErrorCode } from "@/lib/chat-errors";
+import { cn } from "@/lib/utils";
 
 type ChatLine = {
   role: "user" | "assistant";
@@ -271,8 +272,17 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
         {online ? <Sparkles className="size-4" /> : <Bot className="size-4" />} Ask AI
       </button>
 
+      {/* The chat (DESIGN.md §11.10): a full-screen dialog on a phone, and a
+          480px sheet docked to the right on a laptop and wider, so the page
+          underneath stays visible. One dialog serves both — only its
+          placement changes, so the body is never duplicated. */}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="fixed bottom-0 left-0 top-auto flex h-[80dvh] max-h-[80dvh] max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-3xl border-t p-0 [&>button]:hidden">
+        <DialogContent
+          className={cn(
+            "fixed bottom-0 left-0 top-auto flex h-[100dvh] max-h-[100dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-t p-0 [&>button]:hidden",
+            "lg:left-auto lg:right-0 lg:top-0 lg:h-dvh lg:max-h-dvh lg:w-[480px] lg:rounded-none lg:border-l lg:border-t-0",
+          )}
+        >
           <DialogHeader className="flex-row items-center justify-between border-b border-border px-4 py-3 text-left">
             <DialogTitle className="flex items-center gap-2 text-sm">
               <Sparkles className="size-4 text-emerald" /> Ask Campus AI / ক্যাম্পাস এআই
@@ -466,7 +476,7 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
           </div>
 
           <form
-            className="flex items-center gap-2 border-t border-border p-3"
+            className="flex shrink-0 items-center gap-2 border-t border-border bg-card p-3"
             onSubmit={(e) => {
               e.preventDefault();
               void ask(input);
