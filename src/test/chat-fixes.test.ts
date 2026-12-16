@@ -114,12 +114,16 @@ describe("chat UI invariants", () => {
     expect(source).not.toContain("Answers come only from Campus Path data");
   });
 
-  // The Drawer is sized by a class, never an inline height: vaul repositions the drawer
-  // by writing `height`/`bottom` onto the content element when the keyboard opens, and
-  // an inline height wins that argument — leaving the composer under the keyboard.
-  it("leaves the drawer height to the class so vaul can lift it above the keyboard", () => {
-    expect(source).toContain("<DrawerContent");
-    expect(source).not.toMatch(/<DrawerContent[^>]*style=/);
+  // Vaul's `repositionInputs` sizes the keyboard from `window.innerHeight` and ignores
+  // `visualViewport.offsetTop`, so once the browser pans to reveal the focused input it
+  // leaves the header above the visible region and the composer in the middle of the
+  // screen. The sheet has to own its own box instead, so the two never fight.
+  it("turns off vaul's keyboard repositioning and frames the sheet itself", () => {
+    expect(source).toContain("repositionInputs={false}");
+    // Prettier wraps the prop across lines, hence the tolerant match.
+    expect(source).toMatch(/<DrawerContent[^>]*style=\{\s*keyboardFrame/);
+    // The frame is measured from the visible region, not from the layout viewport.
+    expect(source).toContain("viewport.offsetTop");
     expect(source).not.toContain("maxHeight:");
   });
 

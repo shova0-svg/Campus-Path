@@ -154,23 +154,38 @@ function Thinking({ slow }: { slow: boolean }) {
 }
 
 /**
- * Whether the soft keyboard is currently covering the bottom of the screen.
+ * Where the sheet has to sit while the soft keyboard is up, in CSS px.
  *
- * Vaul already lifts the drawer above the keyboard, so this is not used for
- * positioning — it exists so the transcript can re-pin itself, which vaul does
- * not do and which leaves the newest answer hidden behind the keyboard.
+ * Vaul's own `repositionInputs` is switched off. It derives the keyboard height
+ * from `window.innerHeight - visualViewport.height` and ignores
+ * `visualViewport.offsetTop`, so as soon as the browser pans the visual viewport
+ * to reveal the focused input it leaves the sheet's top edge above the visible
+ * region — header gone — and its bottom edge in the middle of the screen.
  */
-function useKeyboardOpen(): boolean {
-  const [open, setOpen] = useState(false);
+function useKeyboardFrame(): { bottom: number; height: number } | null {
+  const [frame, setFrame] = useState<{ bottom: number; height: number } | null>(null);
 
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
     const update = () => {
+      const visible = viewport.height;
       // The URL bar collapsing on scroll also shrinks the visual viewport, so a small
-      // threshold keeps that from reading as a keyboard.
-      const inset = window.innerHeight - viewport.height - viewport.offsetTop;
-      setOpen(inset > 100);
+      // threshold keeps that from reading as a keyboard. A browser that shrinks the
+      // layout viewport instead already keeps `bottom: 0` clear of the keyboard.
+      if (window.innerHeight - visible < 100) {
+        setFrame(null);
+        return;
+      }
+      const next = {
+        bottom: Math.max(0, window.innerHeight - viewport.offsetTop - visible),
+        height: visible,
+      };
+      // The visual viewport fires a scroll event per frame while the browser pans, and a
+      // fresh object each time would re-run the scroll-to-end effect on every one of them.
+      setFrame((prev) =>
+        prev && prev.bottom === next.bottom && prev.height === next.height ? prev : next,
+      );
     };
     update();
     viewport.addEventListener("resize", update);
@@ -181,7 +196,7 @@ function useKeyboardOpen(): boolean {
     };
   }, []);
 
-  return open;
+  return frame;
 }
 
 export function AskCampusAi({ instituteId }: { instituteId: string }) {
@@ -211,7 +226,7 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
   const flyingRef = useRef(false);
 
   const { turns, busy, notice, epoch } = state;
-  const keyboardOpen = useKeyboardOpen();
+  const keyboardFrame = useKeyboardFrame();
 
   useEffect(() => {
     if (stickRef.current) endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -220,8 +235,8 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
   // The keyboard shrinking the drawer is a resize the transcript does not otherwise
   // see, so without this the newest answer ends up under the composer.
   useEffect(() => {
-    if (keyboardOpen) endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [keyboardOpen]);
+    if (keyboardFrame) endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [keyboardFrame]);
 
   // The shell's bottom bar is what opens the drawer, so the drawer has to listen
   // rather than own a button.
@@ -459,6 +474,11 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
         // translate the drawer away and leave it stuck there, because the state below
         // refuses to close. Vaul's own switch keeps the drawer where it is.
         dismissible={!busy}
+        // The sheet frames itself against the visual viewport below. Vaul's own
+        // repositioning measures the keyboard from `window.innerHeight` and ignores
+        // `visualViewport.offsetTop`, so it pushes the sheet out of the visible
+        // region as soon as the browser pans to reveal the focused input.
+        repositionInputs={false}
         onOpenChange={(next) => {
           // Closing mid-request would strand the answer in a drawer the user cannot see.
           if (!next && busy) return;
@@ -466,10 +486,16 @@ export function AskCampusAi({ instituteId }: { instituteId: string }) {
         }}
       >
         <DrawerContent
-          // Vaul lifts the drawer above the keyboard by writing `height`/`bottom` on this
-          // element. An inline height here would win that argument and leave the composer
-          // under the keyboard, so the size is left entirely to the class.
           className="h-[88dvh] gap-0 rounded-t-3xl border-t p-0 sm:mx-auto sm:h-[min(40rem,88dvh)] sm:w-[28rem]"
+          // With vaul's repositioning off, this is the only writer of the sheet's box.
+          // The sheet sits on the floor of the *visible* region rather than the layout
+          // viewport, and gives up the height the keyboard took, so the header stays on
+          // screen and the composer stays directly above the keyboard.
+          style={
+            keyboardFrame
+              ? { bottom: keyboardFrame.bottom, height: keyboardFrame.height }
+              : undefined
+          }
         >
           {/* `flex` overrides the `grid` the base header ships with. */}
           <DrawerHeader className="flex flex-row items-center justify-between border-b border-border px-4 py-3 text-left">
