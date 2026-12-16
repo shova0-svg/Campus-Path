@@ -170,7 +170,21 @@ export function RoutineWeekGrid({ routine, nowMinute, today, onSelectBlock }: Pr
                         key={`${block.day}-${block.startPeriod}-${block.subjectCode}`}
                         type="button"
                         onClick={() => onSelectBlock?.(block)}
-                        aria-label={`${resolved.subject.name}, room ${block.room}, ${resolved.time12}`}
+                        // The visible text of this button is the acronym and
+                        // the code — with no space between them, because they
+                        // are two adjacent elements — plus the room when the
+                        // subject takes a single period.
+                        //
+                        // The accessible name has to contain that visible
+                        // text exactly. An `aria-label` that spells it
+                        // differently, or that leaves it out, is the
+                        // `label-content-name-mismatch` axe rule. The extra
+                        // context goes after the visible words.
+                        aria-label={
+                          rowSpan === 1
+                            ? `${resolved.subject.acronym}${resolved.subject.code} ${block.room}, ${resolved.subject.name}, ${resolved.time12}`
+                            : `${resolved.subject.acronym}${resolved.subject.code}, ${resolved.subject.name}, room ${block.room}, ${resolved.time12}`
+                        }
                         className={cn(
                           "m-0.5 flex flex-col items-start justify-start overflow-hidden rounded-lg px-1.5 py-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                           isRunning

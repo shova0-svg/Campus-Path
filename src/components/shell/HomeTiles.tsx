@@ -73,7 +73,8 @@ export function HomeTiles({
       icon: CalendarDays,
       tone: "bg-primary-soft text-primary",
       detail: routineCount === null ? null : `${bnNumber(routineCount)}টি ক্লাস`,
-      to: "/student",
+      // The routine has no route of its own; it opens in a sheet.
+      panel: "routine",
     },
     {
       id: "updates",
@@ -149,7 +150,7 @@ export function HomeTiles({
     // its column with the status card, which is taller; without this the rows
     // would stretch to that height and every tile would sit in a tall, mostly
     // empty box.
-    <div className="grid grid-cols-2 items-start gap-2.5 min-[600px]:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-2.5 min-[600px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
       {tiles.map((tile) => (
         <TileButton key={tile.id} tile={tile} onOpenPanel={onOpenPanel} />
       ))}
@@ -177,7 +178,9 @@ function TileButton({ tile, onOpenPanel }: { tile: Tile; onOpenPanel: (panel: Pa
           </span>
         ) : null}
       </span>
-      <span className="mt-2.5 block text-[15px] font-semibold leading-tight">{tile.label}</span>
+      <span className="mt-2.5 block min-w-0 break-words text-[15px] font-semibold leading-tight">
+        {tile.label}
+      </span>
       <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
         {tile.caption}
       </span>
@@ -197,7 +200,7 @@ function TileButton({ tile, onOpenPanel }: { tile: Tile; onOpenPanel: (panel: Pa
   // screen is taller than the tile needs. Centring the content in that box
   // keeps the tile from looking half-empty.
   const className =
-    "flex min-h-[7.5rem] flex-col justify-center rounded-2xl border border-border bg-card p-3 text-left shadow-[var(--shadow-card)] transition-colors hover:border-primary/30 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98]";
+    "flex min-w-0 min-h-[7.5rem] flex-col justify-center rounded-2xl border border-border bg-card p-3 text-left shadow-[var(--shadow-card)] transition-colors hover:border-primary/30 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98]";
 
   if (tile.onScan) {
     return (

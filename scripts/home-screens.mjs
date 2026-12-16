@@ -50,7 +50,7 @@ const VIEWPORTS = [
   { name: "desktop-1440", width: 1440, height: 900 },
 ];
 
-const SHEETS = ["journey", "live", "notices", "places", "map"];
+const SHEETS = ["journey", "live", "notices", "places", "map", "routine"];
 
 const report = { tag: TAG, base: BASE, shots: [], consoleErrors: [], overflow: [] };
 

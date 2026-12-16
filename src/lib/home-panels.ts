@@ -7,7 +7,7 @@
  * ignored, so a stray or hostile value never reaches a sheet.
  */
 
-export const PANEL_IDS = ["journey", "live", "notices", "places", "map"] as const;
+export const PANEL_IDS = ["journey", "live", "notices", "places", "map", "routine"] as const;
 
 export type PanelId = (typeof PANEL_IDS)[number];
 
