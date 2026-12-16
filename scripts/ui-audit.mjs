@@ -20,6 +20,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ensureAuditAccount } from "./audit-account.mjs";
 
 const URL_BASE = process.env.SUPABASE_URL;
 const KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
@@ -28,6 +29,15 @@ const BASE = process.env.BASE_URL ?? "http://localhost:5179";
 // password is committed to the repository.
 const PASSWORD = process.env.AUDIT_PASSWORD;
 const EMAIL = process.env.AUDIT_EMAIL ?? "zz-test-account-owner@example.test";
+
+// The audit account is disposable — create it (with its CR assignment for
+// one class) if it is not there yet, so a run never depends on leftover
+// state from an earlier session.
+if (!PASSWORD) {
+  console.error("AUDIT_PASSWORD is required to provision the audit account.");
+  process.exit(2);
+}
+ensureAuditAccount(PASSWORD);
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => {

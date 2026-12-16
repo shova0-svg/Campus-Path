@@ -24,6 +24,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ensureAuditAccount } from "./audit-account.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -38,6 +39,11 @@ if (!URL_BASE || !KEY || !PASSWORD) {
   console.error("SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and AUDIT_PASSWORD are required.");
   process.exit(2);
 }
+
+// The audit account is disposable — create it (with its CR assignment for
+// one class) if it is not there yet, so a run never depends on leftover
+// state from an earlier session.
+ensureAuditAccount(PASSWORD);
 
 let chromium;
 try {
