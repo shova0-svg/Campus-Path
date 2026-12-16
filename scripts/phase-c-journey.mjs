@@ -154,16 +154,30 @@ await page.waitForTimeout(1500);
 await clearOverlays(page);
 
 const journey = await page.evaluate(() => {
-  const steps = document.querySelectorAll("ol li");
   const text = document.body.textContent ?? "";
+  // The walking steps only render when the next class is in a different room
+  // than the current one. Count them inside the journey panel only, so the
+  // "today" timeline on the page cannot satisfy the assertion by accident.
+  const panel = [...document.querySelectorAll("section")].find((s) =>
+    /Next Class Journey/i.test(s.textContent ?? ""),
+  );
+  const steps = panel ? panel.querySelectorAll("ol li").length : 0;
   return {
-    steps: steps.length,
+    steps,
+    sameRoom: /Same room/i.test(text),
+    hasRouteHeader: /Walking route/i.test(text),
+    hasCountdown: /Starts in|শুরু হবে/i.test(text),
     hasLeaveAt: /leave at/i.test(text),
     hasSummary: /next class/i.test(text),
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
   };
 });
-record("Journey renders numbered walking steps", journey.steps >= 3, `${journey.steps} steps`);
+record(
+  "Journey renders the walking route",
+  journey.hasRouteHeader && (journey.steps >= 3 || journey.sameRoom),
+  journey.steps >= 3 ? `${journey.steps} steps` : "same room, no walking needed",
+);
+record("Journey shows a live countdown", journey.hasCountdown);
 record("Journey shows the leave-at time and summary", journey.hasLeaveAt && journey.hasSummary);
 record("Journey has no horizontal overflow", !journey.overflow);
 await page.screenshot({ path: join(OUT, "journey-desktop.png"), fullPage: true });
