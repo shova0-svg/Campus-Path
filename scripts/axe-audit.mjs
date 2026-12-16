@@ -69,6 +69,10 @@ const SCREENS = [
   { id: "privacy", path: "/privacy", auth: false },
   { id: "terms", path: "/terms", auth: false },
   { id: "home", path: "/", auth: true },
+  // The setup screen is what a brand-new user sees. The audit account has a
+  // profile, so the screen would redirect away; blocking the profile query
+  // makes it render exactly as it does for a new Google user.
+  { id: "setup", path: "/setup", auth: true, fresh: true },
   { id: "home-panel", path: "/?panel=places", auth: true },
   { id: "home-map-panel", path: "/?panel=map", auth: true },
   { id: "home-routine-panel", path: "/?panel=routine", auth: true },
@@ -132,9 +136,11 @@ async function launch() {
 async function runAxe(page) {
   await page.evaluate(AXE_SOURCE);
   return page.evaluate(async (rules) => {
-     
     const result = await axe.run(document, {
-      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] },
+      runOnly: {
+        type: "tag",
+        values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"],
+      },
       rules,
       resultTypes: ["violations"],
     });
@@ -185,7 +191,9 @@ async function main() {
         report.screens.push({ id: screen.id, path: screen.path, vp: vp.name, scheme, violations });
         console.log(
           `${screen.id.padEnd(20)} ${vp.name} ${scheme.padEnd(5)} violations=${violations.length}` +
-            (violations.length ? `  ${violations.map((v) => `${v.id}(${v.impact})`).join(" ")}` : ""),
+            (violations.length
+              ? `  ${violations.map((v) => `${v.id}(${v.impact})`).join(" ")}`
+              : ""),
         );
       }
 
@@ -199,6 +207,12 @@ async function main() {
         .catch(() => console.log("  (sign-in did not navigate — continuing)"));
 
       for (const screen of SCREENS.filter((s) => s.auth)) {
+        if (screen.fresh) {
+          // Make the page look like a brand-new account: no cached profile
+          // and no profile row from the server, so the setup form stays put.
+          await page.route("**/student_profiles**", (route) => route.abort());
+          await page.evaluate(() => localStorage.removeItem("sohoj-rasta-student-v1"));
+        }
         await page.goto(`${BASE}${screen.path}`, { waitUntil: "networkidle" });
         await page.waitForTimeout(800);
         const violations = await runAxe(page);
@@ -206,8 +220,14 @@ async function main() {
         report.screens.push({ id: screen.id, path: screen.path, vp: vp.name, scheme, violations });
         console.log(
           `${screen.id.padEnd(20)} ${vp.name} ${scheme.padEnd(5)} violations=${violations.length}` +
-            (violations.length ? `  ${violations.map((v) => `${v.id}(${v.impact})`).join(" ")}` : ""),
+            (violations.length
+              ? `  ${violations.map((v) => `${v.id}(${v.impact})`).join(" ")}`
+              : ""),
         );
+        if (screen.fresh) {
+          await page.unroute("**/student_profiles**");
+          await page.evaluate(() => localStorage.removeItem("sohoj-rasta-student-v1"));
+        }
       }
 
       await context.close();
@@ -222,14 +242,30 @@ async function main() {
   for (const s of report.screens) {
     for (const v of s.violations) {
       const key = v.id;
-      if (!byRule.has(key)) byRule.set(key, { id: v.id, impact: v.impact, help: v.help, helpUrl: v.helpUrl, screens: 0, nodes: 0, examples: [] });
+      if (!byRule.has(key))
+        byRule.set(key, {
+          id: v.id,
+          impact: v.impact,
+          help: v.help,
+          helpUrl: v.helpUrl,
+          screens: 0,
+          nodes: 0,
+          examples: [],
+        });
       const e = byRule.get(key);
       e.screens += 1;
       e.nodes += v.nodeCount;
       if (e.examples.length < 3) {
         for (const n of v.nodes) {
           if (e.examples.length >= 3) break;
-          e.examples.push({ screen: s.id, vp: s.vp, scheme: s.scheme, target: n.target, html: n.html, failureSummary: n.failureSummary });
+          e.examples.push({
+            screen: s.id,
+            vp: s.vp,
+            scheme: s.scheme,
+            target: n.target,
+            html: n.html,
+            failureSummary: n.failureSummary,
+          });
         }
       }
     }

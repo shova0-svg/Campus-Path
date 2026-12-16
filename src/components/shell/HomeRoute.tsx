@@ -220,7 +220,9 @@ export function HomeRoute() {
     if (!user) return; // signed-out visitors see the landing page
     const saved = parseStudent(safeGet(STUDENT_KEY));
     if (!saved) {
-      void navigate({ to: "/student", replace: true });
+      // No class details yet — send the user to the setup screen, which
+      // collects them before the dashboard opens.
+      void navigate({ to: "/setup", replace: true });
       return;
     }
     setStudentProfile(saved);

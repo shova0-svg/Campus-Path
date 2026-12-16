@@ -50,6 +50,9 @@ const SCREENS = [
   { id: "privacy", path: "/privacy", auth: false },
   { id: "terms", path: "/terms", auth: false },
   { id: "home", path: "/", auth: true },
+  // The setup screen is what a brand-new user sees, so it has to be
+  // reachable by keyboard alone.
+  { id: "setup", path: "/setup", auth: true, fresh: true },
   { id: "right-now", path: "/right-now", auth: true },
   { id: "teachers", path: "/teachers", auth: true },
   { id: "updates", path: "/updates", auth: true },
@@ -93,11 +96,13 @@ const FOCUS_PROBE = () => {
 
   const r = el.getBoundingClientRect();
   const cs = getComputedStyle(el);
-  const visible = r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
+  const visible =
+    r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
 
   // A focus indicator means the outline is drawn and is not fully transparent.
   const outlineWidth = parseFloat(cs.outlineWidth) || 0;
-  const outlineVisible = outlineWidth > 0 && cs.outlineStyle !== "none" && cs.outlineColor !== "transparent";
+  const outlineVisible =
+    outlineWidth > 0 && cs.outlineStyle !== "none" && cs.outlineColor !== "transparent";
 
   // Some elements draw their own focus ring with a box-shadow.
   const shadow = cs.boxShadow && cs.boxShadow !== "none";
@@ -108,7 +113,12 @@ const FOCUS_PROBE = () => {
     const ps = getComputedStyle(p);
     if ((ps.overflow === "hidden" || ps.overflowY === "hidden") && p !== el) {
       const pr = p.getBoundingClientRect();
-      if (r.bottom <= pr.top + 1 || r.top >= pr.bottom - 1 || r.right <= pr.left + 1 || r.left >= pr.right - 1) {
+      if (
+        r.bottom <= pr.top + 1 ||
+        r.top >= pr.bottom - 1 ||
+        r.right <= pr.left + 1 ||
+        r.left >= pr.right - 1
+      ) {
         clipped = true;
         break;
       }
@@ -185,9 +195,19 @@ async function main() {
       .catch(() => console.log("  (sign-in did not navigate — continuing)"));
 
     for (const screen of SCREENS.filter((s) => s.auth)) {
+      if (screen.fresh) {
+        // Make the page look like a brand-new account, so the setup screen
+        // stays put instead of redirecting to the dashboard.
+        await page.route("**/student_profiles**", (route) => route.abort());
+        await page.evaluate(() => localStorage.removeItem("sohoj-rasta-student-v1"));
+      }
       await page.goto(`${BASE}${screen.path}`, { waitUntil: "networkidle" });
       await page.waitForTimeout(700);
       results.push({ screen: screen.id, scheme, ...(await walk(page)) });
+      if (screen.fresh) {
+        await page.unroute("**/student_profiles**");
+        await page.evaluate(() => localStorage.removeItem("sohoj-rasta-student-v1"));
+      }
     }
 
     overlays.push({ scheme, ...(await testOverlay(page)) });
@@ -304,7 +324,13 @@ async function testOverlay(page) {
   // Focus the "বিস্তারিত" button directly, then open it with the keyboard.
   const trigger = page.locator('button:has-text("বিস্তারিত")').first();
   if (!(await trigger.count())) {
-    return { opened: false, focusMovedInside: false, escaped: false, focusReturned: false, problems: ["no-trigger"] };
+    return {
+      opened: false,
+      focusMovedInside: false,
+      escaped: false,
+      focusReturned: false,
+      problems: ["no-trigger"],
+    };
   }
   await trigger.focus();
   await page.keyboard.press("Enter");
@@ -323,7 +349,13 @@ async function testOverlay(page) {
 
   if (!state.hasDialog) {
     problems.push("dialog-did-not-open");
-    return { opened: false, focusMovedInside: false, escaped: false, focusReturned: false, problems };
+    return {
+      opened: false,
+      focusMovedInside: false,
+      escaped: false,
+      focusReturned: false,
+      problems,
+    };
   }
   if (!state.focusInside) problems.push(`focus-not-inside:${state.activeName}`);
 
