@@ -27,7 +27,7 @@ import {
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { registerServiceWorker } from "../lib/pwa";
+import { registerServiceWorker, reloadOnControllerChange } from "../lib/pwa";
 import { hideLovableBadge } from "../lib/hide-badge";
 
 // The app shell, the feedback dialog and the push-sound host are only used
@@ -190,6 +190,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => {
     registerServiceWorker();
+    reloadOnControllerChange();
     return hideLovableBadge();
   }, []);
 

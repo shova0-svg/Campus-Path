@@ -1,10 +1,11 @@
-import { lazy, Suspense } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { validateHomeSearch } from "@/lib/home-panels";
 import { LandingPage } from "@/components/sohoj/LandingPage";
 import { useAuth } from "@/hooks/use-auth";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useStandaloneRedirect } from "@/hooks/use-standalone-redirect";
+import { isStandalone } from "@/lib/pwa-standalone";
 import { SITE_URL } from "@/lib/seo";
 
 /**
@@ -54,18 +55,63 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
+/**
+ * Shown while the app decides what to render.
+ *
+ * The landing page must never flash in an installed app: it is the marketing
+ * page, and appearing for a moment before a redirect reads as a glitch. This
+ * is a plain, quiet placeholder in the app's own colours, so the transition
+ * to the sign-in screen is a change of screen rather than a flash of white.
+ */
+function AppSplash() {
+  return (
+    <div
+      className="flex min-h-dvh items-center justify-center bg-[#0B1F3A]"
+      role="status"
+      aria-live="polite"
+    >
+      <span className="font-display text-sm tracking-tight text-white/70">Campus Path</span>
+    </div>
+  );
+}
+
 function Index() {
+  const navigate = useNavigate();
   const { user, loading } = useAuth();
   const { language } = usePreferences();
-  // An installed PWA opens straight to the sign-in screen (DESIGN.md §12.5).
-  useStandaloneRedirect("/auth");
 
+  // `display-mode` is client-only, so the server cannot know whether this is
+  // the installed app. The first paint is therefore the quiet splash, and the
+  // landing page replaces it once the client knows it is a browser tab. This
+  // keeps the installed app from ever flashing the marketing page.
+  const [standalone, setStandalone] = useState(false);
+  const [standaloneKnown, setStandaloneKnown] = useState(false);
+
+  useEffect(() => {
+    setStandalone(isStandalone());
+    setStandaloneKnown(true);
+  }, []);
+
+  // The redirect is a client-side navigation, so it cannot race hydration.
+  const redirect = useCallback(
+    (target: string) => {
+      void navigate({ to: target as "/auth", replace: true });
+    },
+    [navigate],
+  );
+
+  useStandaloneRedirect("/auth", redirect);
+
+  if (standalone) return <AppSplash />;
+  // Until the client knows it is a browser tab, show the splash rather than
+  // the landing page — an installed app must never show it.
+  if (!standaloneKnown) return <AppSplash />;
   // Until the auth state is known we render the landing page, so a
   // signed-out visitor never sees a flash of the dashboard.
   if (loading || !user) return <LandingPage language={language} />;
 
   return (
-    <Suspense fallback={<LandingPage language={language} />}>
+    <Suspense fallback={<AppSplash />}>
       <HomeRoute />
     </Suspense>
   );
