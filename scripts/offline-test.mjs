@@ -9,6 +9,12 @@
  * The service worker only registers in production builds, so this must be run
  * against a production build served over http:// (not the Vite dev server).
  *
+ * It cannot run against a Vercel preview deployment. The project has
+ * Deployment Protection on, so the browser's service worker script request is
+ * redirected to the Vercel login page and the worker refuses to install
+ * ("the script resource is behind a redirect, which is disallowed"). Run it
+ * against the local production preview instead.
+ *
  * Usage:
  *   BASE_URL=http://localhost:4180 node scripts/offline-test.mjs
  */
