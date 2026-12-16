@@ -99,7 +99,7 @@ export function HomeTiles({
       caption: "Campus map",
       icon: MapIcon,
       tone: "bg-emerald-soft text-emerald",
-      to: "/right-now",
+      panel: "map",
     },
     {
       id: "teachers",

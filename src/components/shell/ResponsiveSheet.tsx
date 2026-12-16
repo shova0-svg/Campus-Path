@@ -47,14 +47,22 @@ export function ResponsiveSheet({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           className={cn(
+            // The bottom sheet takes the full width of the screen. `max-w-none`
+            // is needed because the dialog's own default caps it at 32rem, and
+            // `min-w-0` on the track stops a wide child (a chip row, a select
+            // and a button side by side) from pushing the content past the
+            // right edge: a grid track's automatic minimum is its content's
+            // min-content width, so the track grew past the screen and the
+            // far side was cut off.
             "fixed bottom-0 left-0 top-auto w-full max-w-none translate-x-0 translate-y-0 rounded-t-3xl border-t bg-background p-5",
+            "min-w-0 grid-cols-[minmax(0,1fr)]",
             className,
           )}
         >
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
+          <DialogHeader className="min-w-0">
+            <DialogTitle className="pr-8">{title}</DialogTitle>
           </DialogHeader>
-          {children}
+          <div className="min-w-0">{children}</div>
         </DialogContent>
       </Dialog>
     );

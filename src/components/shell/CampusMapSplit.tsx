@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Building } from "@/lib/campus-data";
 import type { CampusLocation } from "@/lib/campus-data";
+import { cn } from "@/lib/utils";
 
 interface Props {
   /** The map itself, rendered in the large area. */
@@ -16,6 +17,15 @@ interface Props {
   onSelectBuilding?: (buildingId: string) => void;
   /** The building currently selected, highlighted in the list. */
   selectedBuildingId?: string | null;
+  /**
+   * Always stack the map above the building list, whatever the viewport is.
+   *
+   * The split view is chosen by viewport width, but the map can also open in
+   * a narrow side panel on a wide screen. There the two columns would share
+   * 480px and the building names would be cut off, so the panel asks for
+   * the stacked layout instead.
+   */
+  stacked?: boolean;
 }
 
 /**
@@ -32,6 +42,7 @@ export function CampusMapSplit({
   locations,
   onSelectBuilding,
   selectedBuildingId,
+  stacked = false,
 }: Props) {
   const [query, setQuery] = useState("");
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -109,7 +120,12 @@ export function CampusMapSplit({
     <div className="space-y-4">
       {/* The desktop split view: the map on the left at 60%, the building list
           on the right at 40%. */}
-      <div className="hidden gap-5 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div
+        className={cn(
+          "hidden gap-5 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
+          stacked && "lg:hidden",
+        )}
+      >
         <div className="min-w-0">{map}</div>
         <aside className="min-w-0">
           <div className="sticky top-4 space-y-3">
@@ -129,7 +145,7 @@ export function CampusMapSplit({
 
       {/* The phone layout: the map fills the screen and the building list lives
           in a bottom sheet that slides up over it. */}
-      <div className="lg:hidden">
+      <div className={cn("lg:hidden", stacked && "lg:block")}>
         <div className="relative overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-card)]">
           {map}
         </div>

@@ -214,7 +214,7 @@ describe("Home tiles", () => {
     expect(screen.getByRole("link", { name: "আজকের রুটিন, Routine, ৫টি ক্লাস" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ক্লাস আপডেট, Updates, ২টি নতুন" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "স্ক্যান QR, Scan QR" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "ক্যাম্পাস ম্যাপ, Campus map" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "ক্যাম্পাস ম্যাপ, Campus map" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "শিক্ষক, Teachers" })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "এখন ক্যাম্পাসে, Live now, ৩টি চলছে" }),
@@ -285,6 +285,30 @@ describe("Home tiles", () => {
 
     screen.getByRole("button", { name: /জায়গা খুঁজুন/ }).click();
     expect(onOpenPanel).toHaveBeenCalledWith("places");
+  });
+
+  it("opens the campus map panel rather than the live-on-campus page", () => {
+    // The map used to be a tab inside the Home places view. When Home became
+    // a tile grid, the map tile was pointed at /right-now — the "live on
+    // campus" page — which is a different screen entirely.
+    const onOpenPanel = vi.fn();
+    render(
+      <HomeTiles
+        routineCount={5}
+        unreadCount={0}
+        liveCount={0}
+        noticeCount={0}
+        onOpenPanel={onOpenPanel}
+        onScan={() => {}}
+      />,
+    );
+
+    const map = screen.getByRole("button", { name: /ক্যাম্পাস ম্যাপ/ });
+    expect(map.tagName).toBe("BUTTON");
+    expect(map.getAttribute("href")).toBeNull();
+
+    map.click();
+    expect(onOpenPanel).toHaveBeenCalledWith("map");
   });
 
   it("opens the QR scanner directly from its tile", () => {

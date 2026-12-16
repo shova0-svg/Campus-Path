@@ -70,6 +70,7 @@ const SCREENS = [
   { id: "terms", path: "/terms", auth: false },
   { id: "home", path: "/", auth: true },
   { id: "home-panel", path: "/?panel=places", auth: true },
+  { id: "home-map-panel", path: "/?panel=map", auth: true },
   { id: "right-now", path: "/right-now", auth: true },
   { id: "teachers", path: "/teachers", auth: true },
   { id: "updates", path: "/updates", auth: true },

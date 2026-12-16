@@ -3,11 +3,11 @@
  *
  * The open sheet lives in the URL as a `?panel=` search param, so the phone
  * Back button closes the sheet instead of leaving Home, and a panel can be
- * shared or reloaded. Only the four known panels are accepted — any other
- * value is ignored, so a stray or hostile value never reaches a sheet.
+ * shared or reloaded. Only the known panels are accepted — any other value is
+ * ignored, so a stray or hostile value never reaches a sheet.
  */
 
-export const PANEL_IDS = ["journey", "live", "notices", "places"] as const;
+export const PANEL_IDS = ["journey", "live", "notices", "places", "map"] as const;
 
 export type PanelId = (typeof PANEL_IDS)[number];
 
