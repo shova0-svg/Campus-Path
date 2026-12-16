@@ -27,7 +27,7 @@ import { summarizeForBanner, type ClassUpdate } from "@/lib/class-updates";
 
 describe("the ?panel= search param", () => {
   it("accepts the known panels", () => {
-    expect(PANEL_IDS).toEqual(["journey", "live", "notices", "places", "map"]);
+    expect(PANEL_IDS).toEqual(["journey", "live", "notices", "places", "map", "routine"]);
     for (const panel of PANEL_IDS) {
       expect(validateHomeSearch({ panel })).toEqual({ panel });
     }
@@ -52,6 +52,7 @@ describe("the ?panel= search param", () => {
   it("names only the known panels", () => {
     expect(isPanelId("live")).toBe(true);
     expect(isPanelId("map")).toBe(true);
+    expect(isPanelId("routine")).toBe(true);
     expect(isPanelId("admin")).toBe(false);
     expect(isPanelId(undefined)).toBe(false);
   });

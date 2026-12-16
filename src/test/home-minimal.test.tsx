@@ -211,7 +211,9 @@ describe("Home tiles", () => {
       />,
     );
 
-    expect(screen.getByRole("link", { name: "আজকের রুটিন, Routine, ৫টি ক্লাস" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "আজকের রুটিন, Routine, ৫টি ক্লাস" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ক্লাস আপডেট, Updates, ২টি নতুন" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "স্ক্যান QR, Scan QR" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "ক্যাম্পাস ম্যাপ, Campus map" })).toBeInTheDocument();
@@ -259,7 +261,7 @@ describe("Home tiles", () => {
     );
 
     // The routine tile must not claim a class count it does not have.
-    const routine = screen.getByRole("link", { name: /আজকের রুটিন/ });
+    const routine = screen.getByRole("button", { name: /আজকের রুটিন/ });
     expect(routine.getAttribute("aria-label")).not.toMatch(/ক্লাস$/);
     expect(container.querySelectorAll(".animate-pulse").length).toBeGreaterThan(0);
   });
@@ -285,6 +287,30 @@ describe("Home tiles", () => {
 
     screen.getByRole("button", { name: /জায়গা খুঁজুন/ }).click();
     expect(onOpenPanel).toHaveBeenCalledWith("places");
+  });
+
+  it("opens the routine sheet rather than the account page", () => {
+    // The routine tile pointed at /student, which is the Account page — the
+    // "Account Center" and the class profile, not the timetable. The routine
+    // has no route of its own, so the tile opens it in a sheet.
+    const onOpenPanel = vi.fn();
+    render(
+      <HomeTiles
+        routineCount={5}
+        unreadCount={0}
+        liveCount={0}
+        noticeCount={0}
+        onOpenPanel={onOpenPanel}
+        onScan={() => {}}
+      />,
+    );
+
+    const routine = screen.getByRole("button", { name: /আজকের রুটিন/ });
+    expect(routine.tagName).toBe("BUTTON");
+    expect(routine.getAttribute("href")).toBeNull();
+
+    routine.click();
+    expect(onOpenPanel).toHaveBeenCalledWith("routine");
   });
 
   it("opens the campus map panel rather than the live-on-campus page", () => {

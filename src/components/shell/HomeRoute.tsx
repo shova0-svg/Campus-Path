@@ -52,6 +52,11 @@ const MapSheetBody = lazy(() =>
     default: m.MapSheetBody,
   })),
 );
+const RoutineSheetBody = lazy(() =>
+  import("@/components/shell/sheets/RoutineSheetBody").then((m) => ({
+    default: m.RoutineSheetBody,
+  })),
+);
 import {
   addInstituteAdmin,
   deleteBuilding,
@@ -683,7 +688,7 @@ export function HomeRoute() {
                 below the content. The card takes its own height and the
                 tiles fill the rest of the column, so a short status (all
                 classes done) does not leave a tall empty box. */}
-            <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.4fr)] lg:items-start lg:gap-6 xl:gap-8">
+            <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.4fr)] lg:items-start lg:gap-6 xl:gap-8">
               <HomeStatusCard
                 profile={studentProfile}
                 leaveAt={studentJourney?.leaveAt ?? null}
@@ -769,6 +774,23 @@ export function HomeRoute() {
           sheetWidth="sm:max-w-[560px]"
         >
           <MapSheetBody institute={institute} buildings={buildings} locations={locations} />
+        </DetailSheet>
+
+        {/* Today's routine. The routine has no route of its own — it used to
+            be a tab inside the Home page — so it opens in a sheet. */}
+        <DetailSheet
+          open={openPanel === "routine"}
+          onOpenChange={(o) => !o && closeSheet()}
+          title="আজকের রুটিন / Today's routine"
+          // The routine grid is wide: a table of periods and subjects.
+          sheetWidth="sm:max-w-[640px]"
+        >
+          <RoutineSheetBody
+            profile={studentProfile}
+            instituteId={institute.id}
+            isSuper={isSuper}
+            teachers={allTeachers}
+          />
         </DetailSheet>
 
         <QrScannerDialog open={qrOpen} onOpenChange={setQrOpen} onDetected={handleQrDetected} />
