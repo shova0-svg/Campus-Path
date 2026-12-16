@@ -28,6 +28,13 @@ const ROOT = resolve(HERE, "..");
 const OUT = join(ROOT, "ui-review", "F");
 
 const BASE = process.env.BASE_URL ?? "http://localhost:4180";
+/**
+ * Vercel Deployment Protection puts an SSO gate in front of preview
+ * deployments. A protection bypass secret lets the walkthrough reach the real
+ * app instead of the Vercel login page.
+ */
+const BYPASS = process.env.VERCEL_BYPASS ?? null;
+const EXTRA_HEADERS = BYPASS ? { "x-vercel-protection-bypass": BYPASS } : {};
 const PASSWORD = process.env.AUDIT_PASSWORD;
 const EMAIL = process.env.AUDIT_EMAIL ?? "zz-test-account-owner@example.test";
 
@@ -157,6 +164,7 @@ async function main() {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       colorScheme: scheme,
+      extraHTTPHeaders: EXTRA_HEADERS,
     });
     const page = await context.newPage();
 
