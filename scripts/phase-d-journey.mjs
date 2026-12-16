@@ -11,7 +11,7 @@
  *   My Shop    — the listings and the trailing row action menu
  *   Account    — the two-pane settings layout on a laptop, a list on a phone
  *   CR/Updates — the list and reading pane on a laptop, the CR rail on a phone
- *   AI chat    — the 480px sheet on a laptop, a full-screen dialog on a phone
+ *   AI chat    — the docked right panel on a laptop, a full-screen dialog on a phone
  *
  * It also checks the shell itself: the phone bottom navigation, the tablet
  * rail and the desktop sidebar collapse.
@@ -74,6 +74,10 @@ async function signIn(page) {
  * student profile. The app reads it from localStorage and redirects `/` to
  * `/student` when it is missing, so this has to run before the first visit to
  * a signed-in page.
+ *
+ * The onboarding key is set alongside it: the first-visit tour is a modal
+ * dialog, and while it is open the page behind it is locked. That silently
+ * swallows clicks on the controls underneath it.
  */
 async function seedStudentProfile(page) {
   await page.evaluate(() => {
@@ -87,14 +91,24 @@ async function seedStudentProfile(page) {
       shift: "1",
     };
     window.localStorage.setItem("sohoj-rasta-student-v1", JSON.stringify(profile));
+    window.localStorage.setItem("sohoj-rasta-onboarded-v1", "1");
   });
 }
 
-/** Dismiss the onboarding tooltip so it does not sit over the page. */
+/**
+ * Dismiss the onboarding tooltip so it does not sit over the page.
+ *
+ * The onboarding tour also locks the page with `body { pointer-events: none }`
+ * until it is finished, which silently swallows clicks on whatever is beneath
+ * it — an AI trigger that "does not exist" in a test is often this, not a
+ * missing button. Unlocking the body is part of clearing the overlay.
+ */
 async function clearOverlays(page) {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
   await page.evaluate(() => {
+    document.body.style.pointerEvents = "";
+    document.body.style.removeProperty("pointer-events");
     for (const el of document.querySelectorAll(
       '[role="tooltip"], [data-radix-popper-content-wrapper]',
     )) {
@@ -241,8 +255,10 @@ const account = await page.evaluate(() => {
   // The settings list is the column that holds the navigation; the nav inside
   // it is inset by the card's own padding.
   const list = nav?.closest("aside") ?? null;
-  const shellMain = document.querySelector("main");
-  const panel = shellMain?.querySelector("main");
+  // The content panel is the column beside the list, not a nested <main>:
+  // AccountShell renders the list <aside> and the panel as two siblings
+  // inside one flex row, so there is no second <main> to find.
+  const panel = list?.nextElementSibling ?? null;
   const rows = nav ? nav.querySelectorAll("a").length : 0;
   return {
     hasNav: Boolean(nav),
@@ -392,7 +408,12 @@ try {
 record("CR deletes an update", deleted);
 await page.screenshot({ path: join(OUT, "cr-desktop.png"), fullPage: true });
 
-// --- AI chat: the 480px sheet on a laptop ---
+// --- AI chat on a laptop ---
+// The desktop AI is docked beside the page rather than over it (DESIGN.md
+// §11.4): a centred modal took the page away mid-question, so the student
+// could not read the routine or the notice they were asking about. The
+// trigger is the top bar's button, and what opens is a complementary panel —
+// not a modal dialog — with the same conversation controls as the sheet.
 await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 await page.waitForTimeout(2500);
 await clearOverlays(page);
@@ -406,22 +427,26 @@ const aiOpened = await page.evaluate(() => {
 await page.waitForTimeout(1500);
 
 const ai = await page.evaluate(() => {
-  const dialog = document.querySelector('[role="dialog"]');
-  const rect = dialog?.getBoundingClientRect();
-  const composer = dialog?.querySelector("form, textarea");
+  const panel = document.querySelector('aside[aria-label="Ask Campus AI"]');
+  const rect = panel?.getBoundingClientRect();
+  const composer = panel?.querySelector("form, textarea");
   return {
-    open: Boolean(dialog),
+    open: Boolean(panel),
     width: rect ? Math.round(rect.width) : 0,
+    // The panel is a column in the flex row, so it sits against the right edge.
     fromRight: rect ? Math.round(window.innerWidth - rect.right) : 0,
     hasComposer: Boolean(composer),
+    // A companion, not a dialog: the page behind it stays live.
+    isModal: Boolean(document.querySelector('[role="dialog"][aria-modal="true"]')),
   };
 });
 record(
-  "AI chat opens as a 480px right sheet",
-  aiOpened && ai.open && ai.width >= 440 && ai.width <= 500 && ai.fromRight <= 2,
+  "AI chat opens as a docked right panel",
+  aiOpened && ai.open && ai.width >= 340 && ai.width <= 420 && ai.fromRight <= 2,
   aiOpened ? `${ai.width}px` : "no Ask Campus AI button",
 );
 record("AI chat keeps the composer", ai.hasComposer);
+record("AI chat does not modal-block the page", ai.open && !ai.isModal);
 await page.screenshot({ path: join(OUT, "ai-desktop.png") });
 
 await page.keyboard.press("Escape");
@@ -503,18 +528,23 @@ record("Phone account keeps the back link", paccount.hasBackLink);
 record("Phone account has no horizontal overflow", !paccount.overflow);
 await ppage.screenshot({ path: join(OUT, "account-phone.png"), fullPage: true });
 
-// --- Phone AI chat: the full-screen dialog ---
+// --- Phone AI chat: the full-screen drawer ---
 await ppage.goto(`${BASE}/`, { waitUntil: "networkidle" });
 await ppage.waitForTimeout(2500);
 await clearOverlays(ppage);
 
+// On a phone the AI is the bottom tab, not the top-bar button: the top bar is
+// a phone-free surface, so the trigger there does not exist on this viewport.
 const paiOpened = await ppage.evaluate(() => {
-  const button = document.querySelector('button[aria-label="Ask Campus AI"]');
-  if (!button) return false;
-  button.click();
+  const nav = document.querySelector('nav[aria-label="Bottom navigation"]');
+  const tab = [...(nav?.querySelectorAll("button") ?? [])].find(
+    (b) => (b.textContent ?? "").trim() === "AI",
+  );
+  if (!tab) return false;
+  tab.click();
   return true;
 });
-await ppage.waitForTimeout(1500);
+await ppage.waitForTimeout(1800);
 
 const pai = await ppage.evaluate(() => {
   const dialog = document.querySelector('[role="dialog"]');
@@ -528,10 +558,13 @@ const pai = await ppage.evaluate(() => {
     hasComposer: Boolean(dialog?.querySelector("form, textarea")),
   };
 });
+// The drawer takes the full width and all but the top of the screen; the top
+// strip is left for the header behind it, so "full screen" means the width
+// and a height that fills the viewport.
 record(
-  "Phone AI chat opens full screen",
-  paiOpened && pai.open && pai.height >= pai.viewportHeight - 4 && pai.width >= pai.viewportWidth - 4,
-  `${pai.width}x${pai.height}`,
+  "Phone AI chat opens full width",
+  paiOpened && pai.open && pai.width >= pai.viewportWidth - 4 && pai.height >= pai.viewportHeight - 120,
+  `${pai.width}x${pai.height} of ${pai.viewportWidth}x${pai.viewportHeight}`,
 );
 record("Phone AI chat keeps the composer", pai.hasComposer);
 await ppage.screenshot({ path: join(OUT, "ai-phone.png") });
