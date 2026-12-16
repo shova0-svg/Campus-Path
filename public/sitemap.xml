@@ -1,12 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Only the public landing page is listed. Every app route requires a session
-  and carries `<meta name="robots" content="noindex, nofollow">` (DESIGN.md §12.5).
+  Only the public pages are listed. Every app route requires a session and
+  carries `<meta name="robots" content="noindex, nofollow">` (DESIGN.md §12.5).
+  The privacy policy and the terms are public and indexable, so they are
+  listed too.
 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://campus-path-chi.vercel.app/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://campus-path-chi.vercel.app/privacy</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://campus-path-chi.vercel.app/terms</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
   </url>
 </urlset>

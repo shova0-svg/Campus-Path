@@ -177,10 +177,17 @@ describe("SEO", () => {
     expect(robots).toMatch(/^Sitemap: https:\/\/campus-path-chi\.vercel\.app\/sitemap\.xml$/m);
   });
 
-  it("lists only the landing page in the sitemap", () => {
+  it("lists only the public pages in the sitemap", () => {
     const sitemap = readFileSync(resolve(ROOT, "public", "sitemap.xml"), "utf8");
     expect(sitemap).toContain("<loc>https://campus-path-chi.vercel.app/</loc>");
-    expect(sitemap.match(/<url>/g)).toHaveLength(1);
+    // The legal pages are public and indexable, so they belong here too.
+    expect(sitemap).toContain("<loc>https://campus-path-chi.vercel.app/privacy</loc>");
+    expect(sitemap).toContain("<loc>https://campus-path-chi.vercel.app/terms</loc>");
+    expect(sitemap.match(/<url>/g)).toHaveLength(3);
+    // No app route may be listed: those need a session and are noindex.
+    for (const route of ["/teachers", "/student", "/right-now", "/cr", "/shop", "/settings"]) {
+      expect(sitemap).not.toContain(`campus-path-chi.vercel.app${route}<`);
+    }
   });
 
   it("marks app routes noindex in the root route and the landing page indexable", () => {
