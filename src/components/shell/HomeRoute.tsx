@@ -5,44 +5,19 @@
  * dashboard's code — or its data fetching — into the public bundle. The
  * route loads this module lazily, only once a visitor is signed in
  * (DESIGN.md §15.1: the landing page ships no data fetching).
+ *
+ * The layout is deliberately small: a slim header, an alert strip that only
+ * appears when it matters, ONE status card and a grid of eight tiles. Every
+ * feature that used to sit inline now opens in a sheet or on its own page,
+ * so nothing is more than one tap away.
  */
 import { safeGet } from "@/lib/storage";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
-import {
-  BellRing,
-  BookOpen,
-  Building2,
-  CalendarClock,
-  CheckCircle2,
-  ChevronRight,
-  Flag,
-  List,
-  Loader2,
-  LocateFixed,
-  Map as MapIcon,
-  MapPinPlus,
-  QrCode,
-  Search,
-  SearchX,
-  ShieldCheck,
-  Sparkles,
-  UserRound,
-  WifiOff,
-} from "lucide-react";
+import { BellRing, Building2, CheckCircle2, LocateFixed, QrCode, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Logo } from "@/components/brand/Logo";
 const QrScannerDialog = lazy(() =>
   import("@/components/sohoj/QrScannerDialog").then((m) => ({ default: m.QrScannerDialog })),
@@ -53,6 +28,24 @@ const LocationFormDialog = lazy(() =>
 );
 const AdminPanel = lazy(() =>
   import("@/components/sohoj/AdminPanel").then((m) => ({ default: m.AdminPanel })),
+);
+const JourneySheetBody = lazy(() =>
+  import("@/components/shell/sheets/JourneySheetBody").then((m) => ({
+    default: m.JourneySheetBody,
+  })),
+);
+const LiveSheetBody = lazy(() =>
+  import("@/components/shell/sheets/LiveSheetBody").then((m) => ({ default: m.LiveSheetBody })),
+);
+const NoticesSheetBody = lazy(() =>
+  import("@/components/shell/sheets/NoticesSheetBody").then((m) => ({
+    default: m.NoticesSheetBody,
+  })),
+);
+const PlacesSheetBody = lazy(() =>
+  import("@/components/shell/sheets/PlacesSheetBody").then((m) => ({
+    default: m.PlacesSheetBody,
+  })),
 );
 import {
   addInstituteAdmin,
@@ -67,10 +60,9 @@ import {
 } from "@/lib/admin";
 import { useAdminRole } from "@/hooks/use-admin-role";
 import { useNotices } from "@/hooks/use-notices";
-import { NoticeView } from "@/components/sohoj/NoticeView";
-import { AskCampusAi } from "@/components/sohoj/AskCampusAi";
 import { useClassUpdates } from "@/hooks/use-class-updates";
-import { summarizeForBanner, dateLabel, UPDATE_TYPES } from "@/lib/class-updates";
+import { useNow } from "@/hooks/use-now";
+import { summarizeForBanner } from "@/lib/class-updates";
 import {
   adminsResource,
   buildingsResource,
@@ -84,52 +76,38 @@ import { removeRoomRow, upsertRoomRow } from "@/lib/repo/rooms";
 import { removeTeacherRow, upsertTeacherRow } from "@/lib/repo/teachers";
 import { addAdminByEmail, removeAdminRow } from "@/lib/repo/admins";
 import type { Building } from "@/lib/campus-data";
-import { NavigationView } from "@/components/sohoj/NavigationView";
-import { CampusMapSplit } from "@/components/shell/CampusMapSplit";
-const CampusMap = lazy(() =>
-  import("@/components/sohoj/CampusMap").then((m) => ({ default: m.CampusMap })),
-);
-const RoutineView = lazy(() =>
-  import("@/components/sohoj/RoutineView").then((m) => ({ default: m.RoutineView })),
-);
-const BuildingView = lazy(() =>
-  import("@/components/sohoj/BuildingView").then((m) => ({ default: m.BuildingView })),
-);
-import { hasCampusMap } from "@/lib/campus-map";
 import {
   classesInRoom,
   currentClasses,
   currentClassesInRoom,
   mergeRoutineRooms,
-  sortRooms,
   type ClassRoutine,
 } from "@/lib/routine";
-import { CATEGORY_ICON, CATEGORY_TONE } from "@/components/sohoj/category-icon";
 import {
   ALL_START_POINTS,
-  CATEGORY_META,
-  floorLabel,
   groupInstitutes,
   INSTITUTES,
   MAIN_GATE,
   QR_START_POINT,
   START_POINTS,
-  searchLocations,
   type CampusLocation,
-  type Category,
-  type CategoryFilter,
+  type InstituteGroup,
   type StartPointId,
 } from "@/lib/campus-data";
 import { decodeQr, type QrTarget } from "@/lib/qr";
 import {
   matchRoutine,
   nextClassJourney,
-  parseShift,
   parseStudent,
   STUDENT_KEY,
   type StudentProfile,
 } from "@/lib/student";
-import { HomeDashboard } from "@/components/shell/HomeDashboard";
+import { DetailSheet } from "@/components/shell/DetailSheet";
+import { HomeAlertStrip } from "@/components/shell/HomeAlertStrip";
+import { HomeStatusCard } from "@/components/shell/HomeStatusCard";
+import { todayClassCount } from "@/lib/home-today";
+import { HomeTiles } from "@/components/shell/HomeTiles";
+import { isPanelId, type PanelId } from "@/lib/home-panels";
 import {
   deleteTeacher,
   teacherForSave,
@@ -137,19 +115,9 @@ import {
   type Teacher,
   type TeacherStore,
 } from "@/lib/teachers";
-import { cn } from "@/lib/utils";
-import { openFeedback } from "@/lib/feedback";
 import { logEvent } from "@/lib/analytics";
 import { Onboarding, InstallHint } from "@/components/sohoj/Onboarding";
 import { OPEN_ADMIN_EVENT } from "@/lib/shell-events";
-
-const FILTERS: { id: CategoryFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  ...(Object.keys(CATEGORY_META) as Category[]).map((c) => ({
-    id: c,
-    label: CATEGORY_META[c].label,
-  })),
-];
 
 const INSTITUTE_GROUPS = groupInstitutes(INSTITUTES);
 
@@ -161,6 +129,7 @@ function groupByInstitute<T extends { instituteId?: string }>(list: T[]): Record
   }, {});
 }
 
+/** The panels Home can open through the `?panel=` search param. */
 export function HomeRoute() {
   const [instituteId, setInstituteId] = useState(INSTITUTES[0].id);
   const [allRooms, setAllRooms] = useState<ReturnType<typeof roomsResource.get>>([]);
@@ -168,25 +137,31 @@ export function HomeRoute() {
   const [mounted, setMounted] = useState(false);
   const navigate = useNavigate();
   const { user, signOut, loading: authLoading } = useAuth();
-  // Admin mode follows the real signed-in account's email.
   const adminEmail = user?.email ?? null;
   const [panelOpen, setPanelOpen] = useState(false);
   const [editing, setEditing] = useState<EditTarget | null>(null);
   const [formInstituteId, setFormInstituteId] = useState<string>(INSTITUTES[0].id);
   const [startId, setStartId] = useState<StartPointId>("main-gate");
   const [startBuildingId, setStartBuildingId] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<CategoryFilter>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
-  const [downloading, setDownloading] = useState(false);
-  const [view, setView] = useState<"list" | "routine" | "map" | "notice">("list");
   const [allBuildings, setAllBuildings] = useState<ReturnType<typeof buildingsResource.get>>([]);
   const [allTeachers, setAllTeachers] = useState<ReturnType<typeof teachersResource.get>>([]);
   const [routines, setRoutines] = useState<ClassRoutine[]>([]);
   const [admins, setAdmins] = useState<AdminAccount[]>([]);
   const adminRole = useAdminRole();
+
+  // The sheet that is open lives in the URL, so the phone Back button closes
+  // it and a panel can be shared or reloaded.
+  const search = useSearch({ strict: false }) as { panel?: string };
+  const panelParam = isPanelId(search.panel) ? search.panel : null;
+  const [openPanel, setOpenPanel] = useState<PanelId | null>(null);
+
+  // Keep the URL and the open sheet in step, in both directions.
+  useEffect(() => {
+    setOpenPanel(panelParam);
+  }, [panelParam]);
 
   useEffect(() => {
     setAllRooms(roomsResource.get());
@@ -228,7 +203,6 @@ export function HomeRoute() {
   const updateBanner = summarizeForBanner(classUpdates);
 
   const [qrBuilding, setQrBuilding] = useState<QrTarget | null>(null);
-  const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(null);
 
   // Entry gate: login first, then class profile, then the app.
   useEffect(() => {
@@ -258,8 +232,6 @@ export function HomeRoute() {
     } catch {
       /* ignore bad link */
     }
-    const viewParam = new URLSearchParams(window.location.search).get("view");
-    if (viewParam === "routine" || viewParam === "map") setView(viewParam);
   }, []);
 
   useEffect(() => {
@@ -299,23 +271,14 @@ export function HomeRoute() {
   const profile = adminRole.isAdmin
     ? { instituteId: adminRole.isSuper ? "all" : (allowedInstituteIds[0] ?? "") }
     : null;
-  const visibleInstitutes =
-    isSuper || !profile ? INSTITUTES : INSTITUTES.filter((i) => allowedInstituteIds.includes(i.id));
+  const profileInstituteId = profile?.instituteId ?? null;
   const instituteRoutines = routines.filter((r) => r.instituteId === institute.id);
 
-  const now = new Date();
-  // Dhaka time keeps server and client render identical regardless of host timezone.
-  const hour =
-    Number(
-      new Intl.DateTimeFormat("en-US", {
-        timeZone: "Asia/Dhaka",
-        hour: "2-digit",
-        hour12: false,
-      }).format(now),
-    ) % 24;
-  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  // The shared clock. Using it keeps the live list and the journey in step
+  // with the status card, and it gives a stable value between renders so the
+  // memos below are not invalidated on every render.
+  const now = useNow(30_000);
   const liveNow = currentClasses(instituteRoutines, now);
-  // The student's next class, used by the Home dashboard's journey card.
   const studentJourney = useMemo(
     () => (studentProfile ? nextClassJourney(studentProfile, now, buildings) : null),
     [studentProfile, now, buildings],
@@ -324,28 +287,27 @@ export function HomeRoute() {
     () => (studentProfile ? matchRoutine(studentProfile) : null),
     [studentProfile],
   );
-  const results = useMemo(
-    () => sortRooms(searchLocations(locations, buildings, query, filter)),
-    [locations, buildings, query, filter],
-  );
-  const groupedResults = useMemo(() => {
-    const map = new Map<string, CampusLocation[]>();
-    for (const loc of results) {
-      const list = map.get(loc.buildingId) ?? [];
-      list.push(loc);
-      map.set(loc.buildingId, list);
-    }
-    return [...map.entries()].map(([id, list]) => ({
-      id,
-      building: buildings.find((b) => b.id === id),
-      list,
-    }));
-  }, [results, buildings]);
-  const showBuildings = query.trim() === "" && filter === "all";
-  const selected = locations.find((l) => l.id === selectedId) ?? null;
   const start = ALL_START_POINTS.find((s) => s.id === startId) ?? MAIN_GATE;
   const startOptions =
     startId === QR_START_POINT.id ? [...START_POINTS, QR_START_POINT] : START_POINTS;
+
+  function openSheet(panel: PanelId) {
+    void navigate({
+      to: "/",
+      search: (prev) => ({ ...prev, panel }),
+    });
+  }
+
+  function closeSheet() {
+    void navigate({
+      to: "/",
+      search: (prev) => {
+        const next = { ...prev };
+        delete next.panel;
+        return next;
+      },
+    });
+  }
 
   function changeStart(value: string) {
     if (value.startsWith("b:")) {
@@ -365,15 +327,9 @@ export function HomeRoute() {
 
   function changeInstitute(id: string) {
     setInstituteId(id);
-    setView("list");
     setSelectedId(null);
-    setSelectedBuildingId(null);
     setQrBuilding(null);
     setStartBuildingId(null);
-    setQuery("");
-    setFilter("all");
-    setDownloading(true);
-    setTimeout(() => setDownloading(false), 900);
   }
 
   function commit(next: LocationStore) {
@@ -482,11 +438,11 @@ export function HomeRoute() {
 
   // Admin users land on their own institute.
   useEffect(() => {
-    if (profile && profile.instituteId !== "all") {
-      setInstituteId(profile.instituteId);
-      setFormInstituteId(profile.instituteId);
+    if (profileInstituteId && profileInstituteId !== "all") {
+      setInstituteId(profileInstituteId);
+      setFormInstituteId(profileInstituteId);
     }
-  }, [profile?.instituteId]);
+  }, [profileInstituteId]);
 
   async function handleLogout() {
     setPanelOpen(false);
@@ -518,7 +474,6 @@ export function HomeRoute() {
       setInstituteId(target.instituteId);
       setFormInstituteId(target.instituteId);
       setSelectedId(null);
-      setView("list");
       setStartBuildingId(target.buildingId);
       setStartId(target.buildingId === "academic" ? QR_START_POINT.id : "main-gate");
       logEvent("qr_scan", { kind: "scan" });
@@ -548,99 +503,43 @@ export function HomeRoute() {
       .find((l) => l.id === id);
     if (loc) logEvent("search", { room: loc.name });
     setSelectedId(id);
-    setSelectedBuildingId(null);
     setQrBuilding(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  // The view switcher sits above every view, so a student can move between
-  // the destinations, the routine, the notices and the map at any time.
-  const viewTabs =
-    institute.map || instituteRoutines.length > 0 ? (
-      <div
-        className={cn(
-          "grid gap-1 rounded-2xl border border-border bg-card p-1 shadow-[var(--shadow-card)]",
-          "grid-cols-4",
-        )}
-        role="tablist"
-        aria-label="Campus view"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === "list"}
-          onClick={() => setView("list")}
-          className={cn(
-            "flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-0.5 py-2.5 text-[10px] font-semibold transition-all sm:gap-1.5 sm:px-1 sm:text-xs",
-            view === "list"
-              ? "bg-primary text-primary-foreground shadow-[var(--shadow-card)]"
-              : "text-muted-foreground",
-          )}
-        >
-          <List className="size-3.5 shrink-0 sm:size-4" /> <span className="sm:hidden">Places</span>
-          <span className="hidden sm:inline">Destinations</span>
-        </button>
-        {instituteRoutines.length > 0 && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === "routine"}
-            onClick={() => {
-              setSelectedId(null);
-              setView("routine");
-            }}
-            className={cn(
-              "flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-0.5 py-2.5 text-[10px] font-semibold transition-all sm:gap-1.5 sm:px-1 sm:text-xs",
-              view === "routine"
-                ? "bg-primary text-primary-foreground shadow-[var(--shadow-card)]"
-                : "text-muted-foreground",
-            )}
-          >
-            <BookOpen className="size-3.5 shrink-0 sm:size-4" />{" "}
-            <span className="sm:hidden">Routine</span>
-            <span className="hidden sm:inline">Class Routine</span>
-          </button>
-        )}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === "notice"}
-          onClick={() => {
-            setSelectedId(null);
-            setView("notice");
-          }}
-          className={cn(
-            "flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-0.5 py-2.5 text-[10px] font-semibold transition-all sm:gap-1.5 sm:px-1 sm:text-xs",
-            view === "notice"
-              ? "bg-primary text-primary-foreground shadow-[var(--shadow-card)]"
-              : "text-muted-foreground",
-          )}
-        >
-          <BellRing className="size-3.5 shrink-0 sm:size-4" /> Notice
-        </button>
-        {institute.map && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === "map"}
-            onClick={() => {
-              setSelectedId(null);
-              setView("map");
-            }}
-            className={cn(
-              "flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-0.5 py-2.5 text-[10px] font-semibold transition-all sm:gap-1.5 sm:px-1 sm:text-xs",
-              view === "map"
-                ? "bg-primary text-primary-foreground shadow-[var(--shadow-card)]"
-                : "text-muted-foreground",
-            )}
-          >
-            <MapIcon className="size-3.5 shrink-0 sm:size-4" />{" "}
-            <span className="sm:hidden">Map</span>
-            <span className="hidden sm:inline">Campus Map</span>
-          </button>
-        )}
-      </div>
-    ) : null;
+  // The greeting depends on the Dhaka time of day, so it is only rendered
+  // after mount. The server and the first client render stay identical.
+  const greeting = useMemo(() => {
+    if (!mounted) return null;
+    const hour =
+      Number(
+        new Intl.DateTimeFormat("en-US", {
+          timeZone: "Asia/Dhaka",
+          hour: "2-digit",
+          hour12: false,
+        }).format(now),
+      ) % 24;
+    if (hour < 12) return { bn: "শুভ সকাল", en: "Good morning" };
+    if (hour < 17) return { bn: "শুভ দুপুর", en: "Good afternoon" };
+    return { bn: "শুভ সন্ধ্যা", en: "Good evening" };
+  }, [mounted, now]);
+
+  const offline = mounted && typeof navigator !== "undefined" && !navigator.onLine;
+
+  // How many notices are new. The count is only shown once the list has
+  // loaded, so a tile never shows a made-up number.
+  const noticeCount = noticesApi.loading ? null : noticesApi.notices.length;
+
+  const noticeList = useMemo(
+    () => noticesApi.notices.filter((n) => n.instituteId === institute.id),
+    [noticesApi.notices, institute.id],
+  );
+
+  // Today's class count, for the routine tile. It needs the clock, so it is
+  // null until the mount and the tile shows a skeleton.
+  const routineCount = useMemo(() => {
+    if (!mounted || !studentRoutine) return null;
+    return todayClassCount(studentRoutine, now);
+  }, [mounted, studentRoutine, now]);
 
   return (
     <Suspense
@@ -676,7 +575,7 @@ export function HomeRoute() {
             {[
               [WifiOff, "Works offline, no GPS needed"],
               [QrCode, "QR checkpoints find where you stand"],
-              [MapPinPlus, "Rooms verified by the campus admin"],
+              [LocateFixed, "Rooms verified by the campus admin"],
             ].map(([Icon, text]) => {
               const I = Icon as typeof WifiOff;
               return (
@@ -692,501 +591,166 @@ export function HomeRoute() {
         </aside>
 
         {/* App frame. The shell owns the navigation, so the content column is
-            free to use the full container width instead of a phone shape.
-            A signed-in student also gets a wider frame, because the dashboard
-            needs room for its two columns. */}
-        <div
-          className={
-            user
-              ? "w-full max-w-md bg-background pb-[env(safe-area-inset-bottom)] md:max-w-3xl md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-float)] lg:max-w-none lg:rounded-[2rem]"
-              : "w-full max-w-md bg-background pb-[env(safe-area-inset-bottom)] md:max-w-3xl md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-float)] lg:max-w-5xl lg:rounded-[2rem]"
-          }
-        >
+            free to use the full container width instead of a phone shape. */}
+        <div className="w-full max-w-md bg-background pb-[env(safe-area-inset-bottom)] md:max-w-3xl md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-float)] lg:max-w-6xl lg:rounded-[2rem]">
           <Onboarding />
 
-          {/* Header */}
-          <header className="bg-hero rounded-b-[2rem] px-5 pb-16 pt-7 text-primary-foreground md:px-8 md:pb-20 md:pt-10 lg:px-10">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <Logo variant="icon" size={36} />
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald">
-                    {greeting}
-                  </p>
-                  <h1 className="text-lg font-bold leading-tight">Campus Path</h1>
-                  <p className="font-bangla text-xs text-primary-foreground/75">
-                    আপনার স্মার্ট ক্যাম্পাস গাইড
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-5">
-              <label className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-primary-foreground/70">
-                Your institute
-              </label>
-              {isAdmin && isSuper ? (
-                <Select value={instituteId} onValueChange={changeInstitute}>
-                  <SelectTrigger className="h-12 rounded-2xl border-primary-foreground/20 bg-primary-foreground/10 text-left text-primary-foreground [&_svg]:text-primary-foreground">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {INSTITUTE_GROUPS.map((group) => (
-                      <SelectGroup key={group.id}>
-                        <SelectLabel>{group.label}</SelectLabel>
-                        {group.items.map((i) => (
-                          <SelectItem key={i.id} value={i.id}>
-                            {i.name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <div className="flex h-12 items-center gap-2 rounded-2xl border border-primary-foreground/20 bg-primary-foreground/10 px-4 text-left text-primary-foreground">
-                  <Building2 className="size-4 shrink-0 text-emerald" />
-                  <span className="truncate font-medium">{institute.name}</span>
-                </div>
-              )}
-              <div className="mt-2 flex items-center justify-between text-xs">
-                <span className="font-bangla text-primary-foreground/75">{institute.nameBn}</span>
-                {downloading ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-primary-foreground/15 px-2.5 py-1 font-medium">
-                    <Loader2 className="size-3.5 animate-spin" /> Downloading map…
-                  </span>
+          {/* The shell's <main> already reserves the room the bottom tab bar
+              needs on a phone, so this wrapper adds no padding of its own.
+              Two stacked reserves pushed the last tile past the fold. */}
+          <div className="mx-auto w-full max-w-[1100px] px-4 pt-4 md:px-8 lg:px-10">
+            {/* Slim header: logo, greeting, institute pill, sync dot. */}
+            <header className="flex items-center gap-3">
+              <Logo variant="icon" size={32} />
+              <div className="min-w-0 flex-1">
+                {greeting ? (
+                  <>
+                    <p className="font-bangla truncate text-sm font-semibold leading-tight">
+                      {greeting.bn}
+                    </p>
+                    <p className="truncate text-[11px] text-muted-foreground">{greeting.en}</p>
+                  </>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald/20 px-2.5 py-1 font-medium text-emerald">
-                    <CheckCircle2 className="size-3.5" />
-                    {!mounted
-                      ? "Synced —"
-                      : typeof navigator !== "undefined" && !navigator.onLine
-                        ? "Offline · last cache"
-                        : `Synced ${lastSynced.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}
-                  </span>
+                  <div className="space-y-1" aria-hidden="true">
+                    <div className="h-4 w-24 animate-pulse rounded-full bg-muted" />
+                    <div className="h-3 w-16 animate-pulse rounded-full bg-muted" />
+                  </div>
                 )}
               </div>
-            </div>
-          </header>
 
-          <div className="-mt-12 space-y-5 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] md:-mt-16 md:px-8 lg:px-10">
-            {updateBanner && (
-              <Link to="/updates" className="block">
-                <div
-                  className={`flex items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold ${updateBanner.classOff || updateBanner.urgent ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-primary/20 bg-primary-soft text-primary"}`}
-                >
-                  <BellRing className="size-4 shrink-0" /> {updateBanner.label}
-                </div>
-              </Link>
-            )}
-            {/* The signed-in dashboard leads the destinations view: NOW, the
-                journey, today's routine, the live-campus list and the quick
-                actions. The room search and the destination list stay below it. */}
-            {view === "list" && studentProfile && (
-              <HomeDashboard
-                profile={studentProfile}
-                journey={studentJourney}
-                buildings={buildings}
-                live={liveNow}
-                updates={classUpdates}
-                unreadCount={unreadCount}
-              />
-            )}
-            {/* Without a class profile the dashboard cannot be built, so these
-                shortcuts are the way in. */}
-            {view === "list" && !studentProfile && (
-              <div className="grid-cols-1 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                {/* Right now — details live on their own page */}
-                <Link to="/right-now" className="animate-rise block">
-                  <section className="overflow-hidden rounded-3xl border border-primary/10 bg-card shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/30">
-                    <div className="flex items-center gap-3 p-4">
-                      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-                        <CalendarClock className="size-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">
-                          Right now on campus
-                        </span>
-                        <span className="font-bangla mt-0.5 block truncate text-xs text-muted-foreground">
-                          এখন কী চলছে
-                        </span>
-                      </span>
-                      <span className="shrink-0 rounded-full bg-emerald-soft px-2.5 py-1 text-[10px] font-bold text-emerald">
-                        {liveNow.length} live
-                      </span>
-                      <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-                    </div>
-                  </section>
-                </Link>
-
-                {/* Student account + class journey */}
-                <Link to="/student" className="animate-rise block">
-                  <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/30">
-                    <div className="flex items-center gap-3 p-4">
-                      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-                        <UserRound className="size-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">
-                          Student Account
-                        </span>
-                        <span className="font-bangla mt-0.5 block truncate text-xs text-muted-foreground">
-                          পরের ক্লাসের যাত্রা
-                        </span>
-                      </span>
-                      <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-                    </div>
-                  </section>
-                </Link>
-
-                {/* Faculty directory */}
-                <Link to="/teachers" className="animate-rise block">
-                  <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/30">
-                    <div className="flex items-center gap-3 p-4">
-                      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-soft text-emerald">
-                        <UserRound className="size-5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">Teachers</span>
-                        <span className="font-bangla mt-0.5 block truncate text-xs text-muted-foreground">
-                          বিভাগভিত্তিক শিক্ষক তালিকা
-                        </span>
-                      </span>
-                      <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-                    </div>
-                  </section>
-                </Link>
-              </div>
-            )}
-
-            {/* Current location */}
-            <section className="rounded-3xl border border-border bg-card p-4 shadow-[var(--shadow-float)]">
-              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
-                <p className="flex items-center gap-1.5 text-sm font-semibold">
-                  <LocateFixed className="size-4 text-emerald" /> Where are you now?
-                </p>
-                <span className="font-bangla text-[11px] text-muted-foreground">
-                  আপনি এখন কোথায়?
+              {/* The institute pill. For a super admin it opens the picker;
+                  for a student it is informational. */}
+              {isAdmin && isSuper ? (
+                <InstitutePicker
+                  value={instituteId}
+                  groups={INSTITUTE_GROUPS}
+                  onChange={changeInstitute}
+                />
+              ) : (
+                <span className="inline-flex h-9 max-w-[9rem] shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[11px] font-semibold">
+                  <Building2 className="size-3.5 shrink-0 text-primary" />
+                  <span className="truncate">{institute.name}</span>
                 </span>
-              </div>
-              <div className="mt-3 flex gap-2">
-                <Select
-                  value={startBuildingId ? `b:${startBuildingId}` : startId}
-                  onValueChange={changeStart}
-                >
-                  <SelectTrigger
-                    className="h-12 min-w-0 flex-1 rounded-2xl bg-muted/60 text-left"
-                    aria-label="Current location"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectLabel>Start points</SelectLabel>
-                      {startOptions.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                    <SelectGroup>
-                      <SelectLabel>Buildings</SelectLabel>
-                      {buildings.map((b) => (
-                        <SelectItem key={b.id} value={`b:${b.id}`}>
-                          {b.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                <Button
-                  variant="emerald"
-                  size="xl"
-                  onClick={() => setQrOpen(true)}
-                  className="shrink-0 px-4"
-                >
-                  <QrCode /> Scan QR
-                </Button>
-              </div>
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                Scan QR Checkpoint at building entrances or stairs for an exact start point.
-              </p>
-            </section>
+              )}
 
-            {viewTabs}
-
-            {qrBuilding && qrBuilding.instituteId === institute.id ? (
-              <BuildingView
-                institute={institute}
-                buildings={buildings}
-                buildingId={qrBuilding.buildingId}
-                rooms={locations}
-                routines={routines}
-                onSelectRoom={openLocation}
-                onBack={() => setQrBuilding(null)}
-              />
-            ) : selectedBuildingId ? (
-              <BuildingView
-                institute={institute}
-                buildings={buildings}
-                buildingId={selectedBuildingId}
-                rooms={locations}
-                routines={routines}
-                onSelectRoom={openLocation}
-                onBack={() => setSelectedBuildingId(null)}
-              />
-            ) : selected ? (
-              <NavigationView
-                location={selected}
-                start={start}
-                buildings={buildings}
-                showCampusMap={hasCampusMap(institute.id)}
-                roomClasses={classesInRoom(routines, selected.name)}
-                liveClasses={currentClassesInRoom(routines, selected.name)}
-                onBack={() => setSelectedId(null)}
-              />
-            ) : view === "routine" ? (
-              <RoutineView
-                profileSemester={studentProfile?.semester ?? null}
-                profileShift={parseShift(studentProfile?.shift)}
-                instituteId={institute.id}
-                isSuper={isSuper}
-                teachers={allTeachers}
-                onSelectRoom={(room) => {
-                  const found = locations.find(
-                    (l) => l.name === `Room ${room}` || l.id.endsWith(`-${room}-${institute.id}`),
-                  );
-                  if (found) openLocation(found.id);
-                  else
-                    toast("Room not in list yet", {
-                      description: "Admin panel-e routine save korle room auto create hobey.",
-                    });
-                }}
-              />
-            ) : view === "notice" ? (
-              <NoticeView
-                notices={noticesApi.notices.filter((n) => n.instituteId === institute.id)}
-                loading={noticesApi.loading}
-                error={noticesApi.error}
-                onRefresh={() => void noticesApi.refresh()}
-              />
-            ) : view === "map" && institute.map ? (
-              <CampusMapSplit
-                map={
-                  <CampusMap
-                    map={institute.map}
-                    instituteName={institute.name}
-                    onSelectBuilding={(id) => {
-                      const b = buildings.find((x) => x.id === id);
-                      if (b) {
-                        setFilter("all");
-                        setQuery(b.name);
-                        setView("list");
-                      }
-                    }}
-                  />
+              {/* The sync dot. It is a button, so tapping it says when the
+                  data was last synced. */}
+              <button
+                type="button"
+                onClick={() =>
+                  toast(
+                    offline
+                      ? "অফলাইন — শেষ ক্যাশ দেখানো হচ্ছে / Offline — showing the last cache"
+                      : `সিঙ্ক হয়েছে ${lastSynced.toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })} / Synced`,
+                  )
                 }
-                buildings={buildings}
-                locations={locations}
-                selectedBuildingId={selectedBuildingId}
-                onSelectBuilding={(id) => {
-                  const b = buildings.find((x) => x.id === id);
-                  if (b) {
-                    setFilter("all");
-                    setQuery(b.name);
-                    setView("list");
-                  }
-                }}
-              />
-            ) : (
-              <>
-                {/* Search */}
-                <section className="sticky top-0 z-20 -mx-4 space-y-3 bg-background/85 px-4 pb-2 pt-2 backdrop-blur-xl">
-                  <div className="relative">
-                    <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      type="search"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && query.trim())
-                          logEvent("search", { room: query.trim() });
-                      }}
-                      placeholder="Search room 205, Computer Lab, উপবৃত্তি…"
-                      aria-label="Search destinations"
-                      className="h-13 rounded-2xl border-border bg-card pl-12 text-base shadow-[var(--shadow-card)] focus-visible:shadow-[var(--shadow-glow)]"
-                    />
-                  </div>
-                  <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-                    {FILTERS.map((f) => (
-                      <Button
-                        key={f.id}
-                        size="sm"
-                        variant={filter === f.id ? "pillActive" : "pill"}
-                        onClick={() => setFilter(f.id)}
-                        className="h-9 px-4"
-                      >
-                        {f.label}
-                      </Button>
-                    ))}
-                  </div>
-                </section>
+                aria-label={
+                  offline
+                    ? "Offline, showing the last cache"
+                    : mounted
+                      ? `Synced ${lastSynced.toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}`
+                      : "Syncing"
+                }
+                className="grid size-9 shrink-0 place-items-center rounded-full border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                {offline ? (
+                  <WifiOff className="size-4 text-destructive" />
+                ) : (
+                  <CheckCircle2 className="size-4 text-emerald" />
+                )}
+              </button>
+            </header>
 
-                {/* Results */}
-                <section>
-                  <div className="mb-2 flex items-baseline justify-between px-1">
-                    <h2 className="text-base font-semibold">
-                      {showBuildings ? "Buildings" : "Destinations"}
-                    </h2>
-                    <span className="text-xs text-muted-foreground">
-                      {showBuildings ? `${buildings.length} buildings` : `${results.length} found`}
-                    </span>
-                  </div>
-                  {showBuildings ? (
-                    <div className="grid-cols-1 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                      {buildings.map((b) => {
-                        const inBuilding = locations.filter((l) => l.buildingId === b.id);
-                        const floors = new Set(inBuilding.map((l) => l.floor)).size;
-                        return (
-                          <button
-                            key={b.id}
-                            type="button"
-                            onClick={() => setSelectedBuildingId(b.id)}
-                            className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-3.5 text-left shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/30 active:scale-[0.99]"
-                          >
-                            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-                              <Building2 className="size-5" />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold">{b.name}</span>
-                              <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                                {inBuilding.length} rooms · {floors} floors
-                              </span>
-                            </span>
-                            <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : results.length === 0 ? (
-                    <div className="rounded-3xl border border-dashed border-border bg-card p-8 text-center">
-                      <SearchX className="mx-auto size-8 text-muted-foreground" />
-                      <p className="mt-3 font-medium">
-                        {query ? `No place matches "${query}"` : "No rooms added yet"}
-                      </p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {query
-                          ? "Try another name, or ask your campus admin to add it."
-                          : "আপনার ক্যাম্পাস অ্যাডমিন Admin Mode থেকে রুম যোগ করতে পারবেন।"}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {groupedResults.map((group) => (
-                        <div key={group.id}>
-                          <div className="mb-2 flex items-center gap-2 px-1">
-                            <Building2 className="size-3.5 text-primary" />
-                            <h3 className="text-xs font-semibold uppercase tracking-wide text-primary">
-                              {group.building?.name ?? "Other"}
-                            </h3>
-                            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
-                              {group.list.length}
-                            </span>
-                          </div>
-                          <ul className="grid-cols-1 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                            {group.list.map((loc, i) => {
-                              const Icon = CATEGORY_ICON[loc.category];
-                              return (
-                                <li
-                                  key={loc.id}
-                                  className="animate-rise"
-                                  style={{ animationDelay: `${i * 40}ms` }}
-                                >
-                                  <div className="flex items-center gap-1 rounded-2xl border border-border bg-card p-3.5 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/30">
-                                    <button
-                                      type="button"
-                                      onClick={() => openLocation(loc.id)}
-                                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                                    >
-                                      <span
-                                        className={cn(
-                                          "grid size-11 shrink-0 place-items-center rounded-xl",
-                                          CATEGORY_TONE[loc.category],
-                                        )}
-                                      >
-                                        <Icon className="size-5" />
-                                      </span>
-                                      <span className="min-w-0 flex-1">
-                                        <span className="flex items-center gap-2">
-                                          <span className="truncate font-semibold">{loc.name}</span>
-                                          {loc.custom && (
-                                            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-soft px-2 py-0.5 text-[10px] font-semibold text-emerald">
-                                              <Sparkles className="size-3" /> New
-                                            </span>
-                                          )}
-                                        </span>
-                                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                                          {loc.buildingNo ? `Building ${loc.buildingNo} · ` : ""}
-                                          {floorLabel(loc.floor)}
-                                        </span>
-                                      </span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      aria-label={`Report wrong info about ${loc.name}`}
-                                      onClick={() =>
-                                        openFeedback({
-                                          category: "missing_room",
-                                          message: `Room ${loc.name} — `,
-                                          page: "home",
-                                        })
-                                      }
-                                      className="shrink-0 rounded-lg p-1.5 text-muted-foreground/60 hover:bg-destructive/10 hover:text-destructive"
-                                    >
-                                      <Flag className="size-4" />
-                                    </button>
-                                  </div>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              </>
-            )}
+            {/* The alert strip. It renders nothing — and takes no space —
+                when no update is relevant today or tomorrow. */}
+            <HomeAlertStrip banner={updateBanner} />
+
+            {/* The status card and the tiles. On a phone the card sits above
+                the grid; from a tablet up the card moves beside it.
+                The row is top-aligned rather than centred: the frame is as
+                tall as the viewport, so centring left a band of empty card
+                below the content. The card takes its own height and the
+                tiles fill the rest of the column, so a short status (all
+                classes done) does not leave a tall empty box. */}
+            <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.4fr)] lg:items-start lg:gap-6 xl:gap-8">
+              <HomeStatusCard
+                profile={studentProfile}
+                leaveAt={studentJourney?.leaveAt ?? null}
+                walkMinutes={studentJourney?.next ? studentJourney.walkingMinutes : null}
+                onOpenJourney={() => openSheet("journey")}
+              />
+
+              <HomeTiles
+                routineCount={routineCount}
+                unreadCount={unreadCount}
+                liveCount={liveNow.length}
+                noticeCount={noticeCount}
+                onOpenPanel={openSheet}
+                onScan={() => setQrOpen(true)}
+              />
+            </div>
 
             <InstallHint />
-
-            {/* Ambassador CTA */}
-            <section className="rounded-3xl bg-primary-soft p-5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                Verified by the campus admin
-              </p>
-              <p className="mt-1 font-bangla text-sm text-foreground">
-                সব রুম ও ম্যাপ অ্যাডমিন যাচাই করে যোগ করেন, তাই পথ সবসময় সঠিক থাকে।
-              </p>
-              {isAdmin && (
-                <Button
-                  variant="default"
-                  size="xl"
-                  className="mt-4 w-full"
-                  onClick={() => setPanelOpen(true)}
-                >
-                  <ShieldCheck /> Open Admin Panel
-                </Button>
-              )}
-            </section>
-
-            <p className="text-center text-[11px] text-muted-foreground">
-              <Logo variant="icon" size={16} /> Campus Path · Made for Bangladesh polytechnic
-              students
-            </p>
           </div>
-          <AskCampusAi instituteId={institute.id} />
         </div>
+
+        {/* The detail sheets. Each body is loaded on demand, so the Home
+            route bundle stays small. */}
+        <DetailSheet
+          open={openPanel === "journey"}
+          onOpenChange={(o) => !o && closeSheet()}
+          title="ধাপে ধাপে / Journey"
+        >
+          <JourneySheetBody
+            profile={studentProfile}
+            journey={studentJourney}
+            buildings={buildings}
+          />
+        </DetailSheet>
+
+        <DetailSheet
+          open={openPanel === "live"}
+          onOpenChange={(o) => !o && closeSheet()}
+          title="এখন ক্যাম্পাসে / Live on campus"
+        >
+          <LiveSheetBody live={liveNow} />
+        </DetailSheet>
+
+        <DetailSheet
+          open={openPanel === "notices"}
+          onOpenChange={(o) => !o && closeSheet()}
+          title="নোটিশ / Notices"
+        >
+          <NoticesSheetBody
+            notices={noticeList}
+            loading={noticesApi.loading}
+            error={noticesApi.error ?? ""}
+            onRefresh={() => void noticesApi.refresh()}
+          />
+        </DetailSheet>
+
+        <DetailSheet
+          open={openPanel === "places"}
+          onOpenChange={(o) => !o && closeSheet()}
+          title="জায়গা খুঁজুন / Places"
+        >
+          <PlacesSheetBody
+            institute={institute}
+            buildings={buildings}
+            locations={locations}
+            startId={startId}
+            startBuildingId={startBuildingId}
+            onChangeStart={changeStart}
+            onScan={() => setQrOpen(true)}
+            onSelectLocation={openLocation}
+          />
+        </DetailSheet>
 
         <QrScannerDialog open={qrOpen} onOpenChange={setQrOpen} onDetected={handleQrDetected} />
         {isAdmin && adminEmail && (
@@ -1231,3 +795,62 @@ export function HomeRoute() {
     </Suspense>
   );
 }
+
+/** The institute pill of the header. Only a super admin can change it. */
+function InstitutePicker({
+  value,
+  groups,
+  onChange,
+}: {
+  value: string;
+  groups: InstituteGroup[];
+  onChange: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = INSTITUTES.find((i) => i.id === value) ?? INSTITUTES[0];
+
+  return (
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="inline-flex h-9 max-w-[9rem] items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        <Building2 className="size-3.5 shrink-0 text-primary" />
+        <span className="truncate">{current.name}</span>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 z-50 mt-1 max-h-72 w-56 overflow-y-auto rounded-2xl border border-border bg-card p-1 shadow-[var(--shadow-float)]"
+        >
+          {groups.map((group) => (
+            <div key={group.id}>
+              <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                {group.label}
+              </p>
+              {group.items.map((i) => (
+                <button
+                  key={i.id}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onChange(i.id);
+                    setOpen(false);
+                  }}
+                  className="block w-full rounded-xl px-3 py-2 text-left text-xs font-medium hover:bg-muted"
+                >
+                  {i.name}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** How many classes are on today's timetable, in Dhaka time. */

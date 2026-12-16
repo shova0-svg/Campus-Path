@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { validateHomeSearch } from "@/lib/home-panels";
 import { LandingPage } from "@/components/sohoj/LandingPage";
 import { useAuth } from "@/hooks/use-auth";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -20,6 +21,7 @@ const HomeRoute = lazy(() =>
 );
 
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>) => validateHomeSearch(search),
   head: () => ({
     meta: [
       { title: "Campus Path — Find your way on campus" },

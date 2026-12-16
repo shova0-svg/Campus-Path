@@ -69,6 +69,7 @@ const SCREENS = [
   { id: "privacy", path: "/privacy", auth: false },
   { id: "terms", path: "/terms", auth: false },
   { id: "home", path: "/", auth: true },
+  { id: "home-panel", path: "/?panel=places", auth: true },
   { id: "right-now", path: "/right-now", auth: true },
   { id: "teachers", path: "/teachers", auth: true },
   { id: "updates", path: "/updates", auth: true },

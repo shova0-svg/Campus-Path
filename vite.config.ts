@@ -35,5 +35,24 @@ export default defineConfig({
         "tailwind-merge",
       ],
     },
+    build: {
+      rollupOptions: {
+        output: {
+          // Keep the shared UI libraries in a chunk of their own.
+          //
+          // They are used by both the public landing page and the signed-in
+          // app, so without this rule Vite's heuristic sometimes folds
+          // tailwind-merge and the Radix primitives into the entry chunk.
+          // That chunk is what a signed-out visitor downloads, and the rule
+          // keeps it small and stable as the app's import graph changes.
+          manualChunks(id: string) {
+            if (!id.includes("node_modules")) return undefined;
+            if (id.includes("tailwind-merge") || id.includes("clsx")) return "ui-utils";
+            if (id.includes("@radix-ui")) return "ui-radix";
+            return undefined;
+          },
+        },
+      },
+    },
   },
 });
