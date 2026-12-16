@@ -83,9 +83,38 @@ describe("Campus AI persona", () => {
     expect(SYSTEM_RULES).toMatch(/never cold or robotic/i);
   });
 
-  it("tells the assistant to introduce itself when asked", () => {
-    expect(SYSTEM_RULES).toMatch(/who or what you are/i);
-    expect(SYSTEM_RULES).toContain(SELF_INTRO);
+  // The prompt used to say "If the student greets you or asks who or what you are, reply
+  // with exactly this: SELF_INTRO", so every "hi" / "ki obostha" / "what's up" returned the
+  // same feature list. That canned reply is the bot feeling the student reported.
+  it("no longer forces a canned introduction on every greeting", () => {
+    expect(SYSTEM_RULES).not.toMatch(/greet/i);
+    expect(SYSTEM_RULES).not.toContain(SELF_INTRO);
+    // It must still say what to do INSTEAD.
+    expect(SYSTEM_RULES).toMatch(/NEVER answer small talk with an introduction/i);
+  });
+
+  it("answers small talk like a friend rather than a menu", () => {
+    expect(SYSTEM_RULES).toMatch(/SOUND HUMAN/);
+    expect(SYSTEM_RULES).toMatch(/Small talk gets small talk/i);
+    expect(SYSTEM_RULES).toMatch(/ki obostha/i);
+    // Capabilities are only described when actually asked for.
+    expect(SYSTEM_RULES).toMatch(/Only describe your capabilities when the student actually asks/i);
+    expect(SYSTEM_RULES).toMatch(/Never repeat the same introduction twice/i);
+  });
+
+  it("bans the stock phrases that make it read like a bot", () => {
+    expect(SYSTEM_RULES).toMatch(/Never open a reply with a stock phrase/i);
+    expect(SYSTEM_RULES).toMatch(/Great question!/);
+    expect(SYSTEM_RULES).toMatch(/As an AI assistant/);
+    expect(SYSTEM_RULES).toMatch(/plain sentences, not bullets/i);
+    expect(SYSTEM_RULES).toMatch(/Never call yourself a bot/i);
+  });
+
+  it("still keeps the identity guard, which is what SELF_INTRO is for", () => {
+    expect(SYSTEM_RULES).toMatch(/IDENTITY/);
+    expect(SYSTEM_RULES).toMatch(/Your only name is Campus Path Assistant/);
+    // The guard in index.ts still replaces a leaked identity with it.
+    expect(SELF_INTRO).toContain("Campus Path Assistant");
   });
 
   it("asks for supportive framing when a student is stuck", () => {
