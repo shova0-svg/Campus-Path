@@ -63,8 +63,9 @@ const MODE_LABEL: Record<ChatMode, string> = {
 };
 
 const GREETING =
-  "আমি ক্যাম্পাস পাথ অ্যাসিস্ট্যান্ট। রুটিন, ক্লাস আপডেট, শিক্ষক, রুম, নোটিশ বা শপ — যেকোনো বিষয়ে জিজ্ঞাসা করুন। " +
-  "/ I'm Campus Path Assistant. Ask me about your routine, class updates, teachers, rooms, notices or the shop.";
+  "হ্যালো! আমি তোমার ক্যাম্পাস বন্ধু। রুটিন, ক্লাস আপডেট, শিক্ষক, রুম, নোটিশ বা শপ — যেকোনো বিষয়ে জিজ্ঞাসা করো, " +
+  "কিংবা শুধু হাই বলো। / Hey! I'm your campus buddy. Ask me about your routine, class updates, " +
+  "teachers, rooms, notices or the shop — or just say hi.";
 
 /** Source dates arrive as ISO strings; render them the way the rest of the app speaks. */
 function formatSourceDate(value: string | null): string {

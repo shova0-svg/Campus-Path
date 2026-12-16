@@ -510,7 +510,7 @@ describe("Campus AI layout", () => {
   it("greets the student instead of opening on an empty transcript", () => {
     render(<AskCampusAi instituteId="i1" />);
     openDialog();
-    expect(screen.getByText(/I'm Campus Path Assistant/)).toBeInTheDocument();
+    expect(screen.getByText(/I'm your campus buddy/i)).toBeInTheDocument();
   });
 
   it("hides the character counter until the message gets long", () => {
