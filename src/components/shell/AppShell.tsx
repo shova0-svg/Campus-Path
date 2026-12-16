@@ -61,6 +61,10 @@ export function AppShell({ children, activeTab, onTabSelect, isAdmin, isCr, onAc
   const showRail = ready && mode === "tablet";
   const showBottomBar = ready && mode === "phone";
   const showTopBar = ready && mode !== "phone";
+  // The docked panel only fits from laptop up. At tablet width the 72px rail plus a
+  // 24rem panel would leave under 200px for the page, so the sheet is used there
+  // instead — the top bar's trigger still has something listening, just not a column.
+  const showDocked = ready && mode === "laptop";
 
   return (
     <div className="flex min-h-dvh bg-background">
@@ -102,22 +106,26 @@ export function AppShell({ children, activeTab, onTabSelect, isAdmin, isCr, onAc
       <div className="flex min-w-0 flex-1 flex-col">
         {showTopBar && <AppTopBar compact={mode === "tablet"} />}
 
-        <main
-          id="main-content"
-          className="flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0"
-        >
-          {children}
-        </main>
+        <div className="flex min-w-0 flex-1">
+          <main
+            id="main-content"
+            className="min-w-0 flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0"
+          >
+            {children}
+          </main>
+
+          {/* One instance, not two. The sheet portals to <body>, so this spot in the flex
+              row costs nothing on phone and tablet, and the panel needs to be here to be
+              a column. Splitting it into a sheet instance and a docked instance would
+              unmount one and mount the other whenever the viewport crossed 1024px —
+              rotating an iPad or resizing a window would throw the conversation away. */}
+          <AskCampusAi instituteId={currentShopInstitute()} docked={showDocked} />
+        </div>
       </div>
 
       {showBottomBar && (
         <BottomTabBar active={activeTab} isAdmin={isAdmin} isCr={isCr} onSelect={onTabSelect} />
       )}
-
-      {/* Mounted here, not on a screen: the AI tab is in the shell, so the drawer has
-          to exist on every signed-in route. The server reads the student's own
-          institute, so a tag written by the AI feedback call lands in the right one. */}
-      <AskCampusAi instituteId={currentShopInstitute()} />
     </div>
   );
 }

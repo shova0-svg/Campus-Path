@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { Download, Languages, Search, UserRound } from "lucide-react";
+import { Download, Languages, Search, Sparkles, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LanguageToggle } from "@/components/sohoj/LanguageToggle";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useInstallPrompt } from "@/hooks/use-install-prompt";
+import { OPEN_AI_EVENT } from "@/lib/shell-events";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -50,6 +51,21 @@ export function AppTopBar({ compact = false, onSearchClick }: Props) {
             <span className="sr-only sm:hidden">{t("navInstall")}</span>
           </Button>
         )}
+
+        {/* The phone reaches the AI from the bottom bar; this bar is only rendered on
+            tablet and wider, so this is the desktop trigger. It dispatches the same
+            event the tab does — the drawer is mounted once at the shell root. */}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={t("askAi")}
+          title={t("askAi")}
+          onClick={() => window.dispatchEvent(new Event(OPEN_AI_EVENT))}
+          className="h-10 w-10 rounded-full p-0"
+        >
+          <Sparkles className="size-4 text-emerald" aria-hidden="true" />
+        </Button>
 
         <LanguageToggle showLabel={false} variant="ghost" className="h-10 w-10 p-0" />
 
