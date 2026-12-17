@@ -1,7 +1,9 @@
-import { safeGet, safeSet, safeRemove } from "@/lib/storage";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { logWarn } from "@/lib/app-log";
+import { clearPersonalData, readCachedUser, writeCachedUser } from "@/lib/auth-session";
+import { clearPersonalCaches } from "@/lib/pwa";
 
 interface AuthState {
   user: User | null;
@@ -27,41 +29,9 @@ const AuthContext = createContext<AuthState>({
   setDisplayName: () => {},
 });
 
-const CACHE_KEY = "sohoj-rasta-auth-cache";
-
-type CachedUser = { id: string; email: string; name: string };
-
-function readCache(): CachedUser | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = safeGet(CACHE_KEY);
-    return raw ? (JSON.parse(raw) as CachedUser) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeCache(user: User): void {
-  try {
-    const meta = user.user_metadata ?? {};
-    const name =
-      typeof meta["full_name"] === "string"
-        ? meta["full_name"]
-        : typeof meta["name"] === "string"
-          ? meta["name"]
-          : "";
-    safeSet(
-      CACHE_KEY,
-      JSON.stringify({ id: user.id, email: user.email ?? "", name } satisfies CachedUser),
-    );
-  } catch {
-    /* ignore */
-  }
-}
-
 /** Offline fallback: a local, read-only identity so the app still opens. */
 function offlineUser(): User | null {
-  const cached = readCache();
+  const cached = readCachedUser();
   if (!cached) return null;
   return {
     id: cached.id,
@@ -73,16 +43,35 @@ function offlineUser(): User | null {
   } as User;
 }
 
+/**
+ * Whether an auth error means "the network is not there" rather than "this
+ * session is no longer valid".
+ *
+ * Supabase wraps a failed request as `AuthRetryableFetchError`; a rejected
+ * refresh token comes back as an `AuthApiError` with a 4xx status. Only the
+ * first kind may be ignored. Treating the second as offline would keep a
+ * revoked session alive forever.
+ */
+function isNetworkError(
+  error: { name?: string | undefined; status?: number | undefined } | null | undefined,
+): boolean {
+  if (!error) return false;
+  if (error.name === "AuthRetryableFetchError") return true;
+  // A bare TypeError means fetch itself failed, which is what a dead
+  // connection looks like before Supabase has wrapped it.
+  return error.name === "TypeError";
+}
+
 async function loadDisplayName(user: User): Promise<string> {
-  const cached = readCache();
+  const cached = readCachedUser();
   const fallback = cached?.name || (user.email ?? "").split("@")[0] || "Student";
-  if (!navigator.onLine) return fallback;
   try {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("profiles")
       .select("display_name")
       .eq("id", user.id)
       .maybeSingle();
+    if (error) return fallback;
     return data?.display_name || fallback;
   } catch {
     return fallback;
@@ -105,7 +94,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setDisplayNameState(null);
         return;
       }
-      writeCache(next);
+      const meta = next.user_metadata ?? {};
+      writeCachedUser({
+        id: next.id,
+        email: next.email ?? "",
+        name:
+          typeof meta["full_name"] === "string"
+            ? meta["full_name"]
+            : typeof meta["name"] === "string"
+              ? meta["name"]
+              : (readCachedUser()?.name ?? ""),
+      });
       window.setTimeout(() => {
         void loadDisplayName(next).then((name) => active && setDisplayNameState(name));
       }, 0);
@@ -113,28 +112,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "TOKEN_REFRESHED") return;
-      apply(session?.user ?? (navigator.onLine ? null : offlineUser()));
+      if (event === "SIGNED_OUT") {
+        // A real sign-out. Supabase already removed its own session, so the
+        // rest of the device's personal data is cleared here.
+        clearPersonalData();
+        clearPersonalCaches();
+        apply(null);
+        return;
+      }
+      apply(session?.user ?? offlineUser());
     });
 
-    // getSession() reads local storage — no network needed, so offline boot stays fast.
+    // getSession() reads local storage — no network needed, so offline boot
+    // stays fast. It must never be treated as a reason to sign the student out.
     void supabase.auth
       .getSession()
       .then(async ({ data: result }) => {
         const sessionUser = result.session?.user ?? null;
-        if (sessionUser && navigator.onLine) {
-          // A cached session can outlive its JWT; without this, RLS hides the
-          // seller profile and the shop page loops on "Create shop".
-          const { error } = await supabase.auth.getUser();
-          if (error) {
-            safeRemove(CACHE_KEY);
-            await supabase.auth.signOut();
-            apply(null);
-            return;
-          }
+        if (!sessionUser) {
+          // No session in storage. An offline device with a cached identity
+          // still gets to open; there is nothing to verify and nothing to lose.
+          apply(offlineUser());
+          return;
         }
-        apply(sessionUser ?? (navigator.onLine ? null : offlineUser()));
+
+        // A cached session can outlive its JWT; without this check, RLS hides
+        // the seller profile and the shop page loops on "Create shop". The
+        // result is only acted on when the server actually answered.
+        const { error } = await supabase.auth.getUser();
+        if (error && !isNetworkError(error)) {
+          // The server rejected the session, so it really is dead.
+          logWarn("session rejected by the server — signing out", {
+            name: error.name,
+            status: error.status,
+          });
+          await supabase.auth.signOut();
+          apply(null);
+          return;
+        }
+        if (error) {
+          // The request never reached the server. The session is kept as it
+          // is; it is refreshed when the connection comes back.
+          logWarn("could not verify the session — keeping it", { name: error.name });
+        }
+        apply(sessionUser);
       })
-      .catch(() => apply(navigator.onLine ? null : offlineUser()));
+      .catch(() => {
+        // Reading storage itself failed. Fall back to whatever identity is
+        // cached rather than sending the student to the sign-in screen.
+        apply(offlineUser());
+      });
 
     return () => {
       active = false;
@@ -145,21 +172,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     try {
       await supabase.auth.signOut();
+    } catch {
+      // Signing out must work with no network: the local session has to go
+      // either way, and the server-side revocation can happen on a later visit.
     } finally {
-      safeRemove(CACHE_KEY);
+      clearPersonalData();
+      clearPersonalCaches();
+      setUser(null);
+      setDisplayNameState(null);
     }
   };
 
   const setDisplayName = useCallback((name: string) => {
     setDisplayNameState(name);
     // The cached name is the offline fallback, so it has to follow.
-    const cached = readCache();
+    const cached = readCachedUser();
     if (!cached) return;
-    try {
-      safeSet(CACHE_KEY, JSON.stringify({ ...cached, name } satisfies CachedUser));
-    } catch {
-      /* storage blocked */
-    }
+    writeCachedUser({ ...cached, name });
   }, []);
 
   return (
