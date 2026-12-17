@@ -20,14 +20,31 @@ import { logInfo } from "@/lib/app-log";
  * @param target  Where to send a signed-out visitor.
  * @param onRedirect  Performs the navigation. Falls back to `location.replace`
  *   only when no client-side router is available.
+ * @param options.signedIn  When true, the visitor is already signed in, so
+ *   they are left where they are. Sending a signed-in user to the sign-in
+ *   screen would sign them out of the app they just opened.
+ * @param options.authPending  When true, the auth state is not known yet, so
+ *   no redirect happens. Redirecting before the session is read would send a
+ *   signed-in user to the sign-in screen, because the user looks signed out
+ *   for as long as the session is being loaded.
  */
 export function useStandaloneRedirect(
   target = "/auth",
   onRedirect?: (target: string) => void,
+  options?: { signedIn?: boolean; authPending?: boolean },
 ): void {
+  const signedIn = options?.signedIn ?? false;
+  const authPending = options?.authPending ?? false;
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (!isStandalone()) return;
+    // Wait until the session has been read. Until then every visitor looks
+    // signed out, and redirecting now would bounce a signed-in user out of
+    // the app.
+    if (authPending) return;
+    // A signed-in visitor belongs in the app, not on the sign-in screen.
+    if (signedIn) return;
     // Already on the target, or on a reset link — leave those alone.
     const { pathname } = window.location;
     if (pathname === target || pathname === "/reset-password") return;
@@ -39,5 +56,5 @@ export function useStandaloneRedirect(
       return;
     }
     window.location.replace(target);
-  }, [target, onRedirect]);
+  }, [target, onRedirect, signedIn, authPending]);
 }

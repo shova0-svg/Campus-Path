@@ -5,7 +5,7 @@ import { LandingPage } from "@/components/sohoj/LandingPage";
 import { useAuth } from "@/hooks/use-auth";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useStandaloneRedirect } from "@/hooks/use-standalone-redirect";
-import { isStandalone } from "@/lib/pwa-standalone";
+import { subscribeStandalone } from "@/lib/pwa-standalone";
 import { SITE_URL } from "@/lib/seo";
 
 /**
@@ -84,15 +84,24 @@ function Index() {
   // the installed app. The first paint is therefore the quiet splash, and the
   // landing page replaces it once the client knows it is a browser tab. This
   // keeps the installed app from ever flashing the marketing page.
+  //
+  // The value is subscribed to rather than read once: the app window can be
+  // opened and closed while the page is alive, and the router has to follow.
   const [standalone, setStandalone] = useState(false);
   const [standaloneKnown, setStandaloneKnown] = useState(false);
 
   useEffect(() => {
-    setStandalone(isStandalone());
-    setStandaloneKnown(true);
+    // The subscription publishes the current value straight away, and then
+    // again whenever the display mode changes.
+    return subscribeStandalone((value) => {
+      setStandalone(value);
+      setStandaloneKnown(true);
+    });
   }, []);
 
   // The redirect is a client-side navigation, so it cannot race hydration.
+  // It only runs for a signed-out visitor: a signed-in user is already in
+  // the app and must not be sent back to the sign-in screen.
   const redirect = useCallback(
     (target: string) => {
       void navigate({ to: target as "/auth", replace: true });
@@ -100,12 +109,21 @@ function Index() {
     [navigate],
   );
 
-  useStandaloneRedirect("/auth", redirect);
+  useStandaloneRedirect("/auth", redirect, {
+    signedIn: Boolean(user),
+    // The session is read from storage on mount. Until that finishes every
+    // visitor looks signed out, so the redirect has to wait.
+    authPending: loading,
+  });
 
-  if (standalone) return <AppSplash />;
   // Until the client knows it is a browser tab, show the splash rather than
   // the landing page — an installed app must never show it.
   if (!standaloneKnown) return <AppSplash />;
+  // In the installed app, a signed-in user goes straight to the dashboard.
+  // The splash is only for the moment before the client knows what it is;
+  // painting it forever is what left the installed app on a blank
+  // "Campus Path" screen after signing in.
+  if (standalone && !user) return <AppSplash />;
   // Until the auth state is known we render the landing page, so a
   // signed-out visitor never sees a flash of the dashboard.
   if (loading || !user) return <LandingPage language={language} />;
