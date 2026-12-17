@@ -1,5 +1,4 @@
 import { Clock3, DoorOpen, Footprints, MapPin, Timer } from "lucide-react";
-import { Link } from "@tanstack/react-router";
 import { useNow } from "@/hooks/use-now";
 import { countdownText, routineCountdown } from "@/lib/routine-countdown";
 import { matchRoutine, type StudentProfile } from "@/lib/student";
@@ -7,6 +6,14 @@ import { matchRoutine, type StudentProfile } from "@/lib/student";
 interface Props {
   /** The student's saved class profile; null when it has not been set up yet. */
   profile: StudentProfile | null;
+  /**
+   * Opens the walking route.
+   *
+   * On Home this opens the journey sheet (`?panel=journey`). Inside the
+   * journey sheet itself there is nothing left to open, so the action is
+   * hidden there.
+   */
+  onOpenJourney?: () => void;
 }
 
 /**
@@ -16,7 +23,7 @@ interface Props {
  * next, and how long is left. It reads the live clock, so the countdown only
  * ticks on the client and never causes an SSR/hydration mismatch.
  */
-export function NowCard({ profile }: Props) {
+export function NowCard({ profile, onOpenJourney }: Props) {
   const now = useNow(1000);
   const routine = profile ? matchRoutine(profile) : null;
 
@@ -132,12 +139,15 @@ export function NowCard({ profile }: Props) {
         )}
       </div>
 
-      <Link
-        to="/student"
-        className="flex items-center justify-between gap-2 border-t border-border bg-muted/30 px-5 py-3 text-xs font-semibold text-primary hover:bg-muted/50"
-      >
-        ধাপে ধাপে দেখুন / See the walking route
-      </Link>
+      {onOpenJourney ? (
+        <button
+          type="button"
+          onClick={onOpenJourney}
+          className="flex w-full items-center justify-between gap-2 border-t border-border bg-muted/30 px-5 py-3 text-left text-xs font-semibold text-primary hover:bg-muted/50"
+        >
+          ধাপে ধাপে দেখুন / See the walking route
+        </button>
+      ) : null}
     </section>
   );
 }

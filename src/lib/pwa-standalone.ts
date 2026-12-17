@@ -33,6 +33,9 @@ let mediaQuery: MediaQueryList | null = null;
 /** Subscribe to standalone-mode changes. Returns an unsubscribe function. */
 export function subscribeStandalone(listener: Listener): () => void {
   listeners.add(listener);
+  // Start watching so a later change is published. Without this the
+  // subscription would only ever report the value at subscribe time.
+  ensureMediaQuery();
   // A late subscriber still gets the current value immediately.
   listener(isStandalone());
   return () => {
@@ -61,15 +64,4 @@ function ensureMediaQuery(): void {
     // Safari below 14.
     mediaQuery.addListener(onChange);
   }
-}
-
-/**
- * Starts watching for standalone-mode changes.
- *
- * Safe to call more than once; only the first call installs the listener.
- */
-export function watchStandalone(): void {
-  if (typeof window === "undefined") return;
-  ensureMediaQuery();
-  publish(isStandalone());
 }

@@ -7,6 +7,8 @@
  * ignored, so a stray or hostile value never reaches a sheet.
  */
 
+import { isRoutineDay, type Day } from "@/lib/routine-day";
+
 export const PANEL_IDS = [
   "journey",
   "live",
@@ -69,15 +71,26 @@ export function validateHomeSearch(search: Record<string, unknown>): {
   building?: string;
   room?: string;
   start?: string;
+  day?: Day;
 } {
   const panel = search["panel"];
   const building = search["building"];
   const room = search["room"];
   const start = search["start"];
-  const next: { panel?: PanelId; building?: string; room?: string; start?: string } = {};
+  const day = search["day"];
+  const next: {
+    panel?: PanelId;
+    building?: string;
+    room?: string;
+    start?: string;
+    day?: Day;
+  } = {};
   if (isPanelId(panel)) next.panel = panel;
   if (isBuildingId(building)) next.building = building;
   if (isRoomCode(room)) next.room = room;
   if (isStartId(start)) next.start = start;
+  // An unknown day is dropped, so the screen falls back to today instead of
+  // rendering an empty schedule.
+  if (isRoutineDay(day)) next.day = day;
   return next;
 }

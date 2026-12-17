@@ -97,6 +97,28 @@ describe("standalone redirect", () => {
     render(<Probe />);
     expect(onRedirect).not.toHaveBeenCalled();
   });
+
+  it("does not redirect a signed-in user to the sign-in screen", () => {
+    mockStandalone(true);
+    const onRedirect = vi.fn();
+    const replace = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...original, replace, pathname: "/" },
+    });
+
+    const Probe = () => {
+      useStandaloneRedirect("/auth", onRedirect, { signedIn: true });
+      return null;
+    };
+    render(<Probe />);
+
+    // A signed-in user is already in the app. Sending them to /auth would
+    // sign them out of the installed app they just opened.
+    expect(onRedirect).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
 });
 
 describe("installed app does not flash the landing page", () => {
@@ -110,12 +132,22 @@ describe("installed app does not flash the landing page", () => {
   });
 
   it("never renders the landing page while standalone", () => {
-    expect(indexSource).toMatch(/if \(standalone\) return <AppSplash \/>/);
+    // The splash is for a signed-out installed app only. A signed-in user
+    // must reach the dashboard: painting the splash unconditionally left
+    // the installed app on a blank "Campus Path" screen after signing in.
+    expect(indexSource).toMatch(/if \(standalone && !user\) return <AppSplash \/>/);
+    expect(indexSource).not.toMatch(/if \(standalone\) return <AppSplash \/>/);
   });
 
   it("redirects with the router, not a hard navigation", () => {
-    expect(indexSource).toContain('useStandaloneRedirect("/auth", redirect)');
+    expect(indexSource).toContain('useStandaloneRedirect("/auth", redirect');
     expect(indexSource).toContain('navigate({ to: target as "/auth", replace: true })');
+  });
+
+  it("does not redirect a signed-in user to the sign-in screen", () => {
+    // Sending a signed-in user to /auth signs them out of the app they
+    // just opened.
+    expect(indexSource).toContain("signedIn: Boolean(user)");
   });
 });
 
@@ -132,6 +164,45 @@ describe("service worker failures are reported", () => {
     // re-runs the whole boot for no benefit.
     expect(pwaSource).toContain("hadController");
     expect(pwaSource).toMatch(/if \(!hadController\) \{\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*return;/);
+  });
+});
+
+describe("the service worker cache write is awaited", () => {
+  const swSource = readFileSync(resolve(ROOT, "public", "sw.js"), "utf8");
+
+  it("keeps the worker alive for the cache write", () => {
+    // A fire-and-forget `caches.open().then(c.put())` is cut short when the
+    // browser tears the worker down, which silently loses the entry. The
+    // assets then never become available offline, and the installed app opens
+    // on a blank screen with no network to fall back on.
+    expect(swSource).toContain("event.waitUntil(cacheWrite(res))");
+    expect(swSource).not.toMatch(/void caches\.open\(CACHE\)\.then\(\(c\) => c\.put\(/);
+  });
+
+  it("caches the assets the app loads", () => {
+    // The static-asset branch has to cache what it fetches, or the offline
+    // shell has no JavaScript to boot with.
+    expect(swSource).toMatch(/caches\.match\(request\)\.then\(/);
+    expect(swSource).toContain("cache.put(request, copy)");
+  });
+
+  it("keeps the cached shell as the offline fallback", () => {
+    // The app is a single-page app, so any cached shell boots the router.
+    expect(swSource).toContain('caches.match("/")');
+  });
+});
+
+describe("standalone mode is watched, not read once", () => {
+  const standaloneSource = readFileSync(resolve(ROOT, "src", "lib", "pwa-standalone.ts"), "utf8");
+
+  it("installs the media-query listener when someone subscribes", () => {
+    // Without this the subscription only ever reports the value at subscribe
+    // time, and the app window opening or closing is never noticed.
+    const subscribe = standaloneSource.slice(
+      standaloneSource.indexOf("export function subscribeStandalone"),
+      standaloneSource.indexOf("export function subscribeStandalone") + 600,
+    );
+    expect(subscribe).toContain("ensureMediaQuery()");
   });
 });
 
@@ -172,5 +243,33 @@ describe("first-run account setup", () => {
       "utf8",
     );
     expect(homeRoute).toContain('navigate({ to: "/setup", replace: true })');
+  });
+
+  it("reads the class profile from the server when the local cache is empty", () => {
+    // A returning user on a new phone has no local cache, but the class
+    // profile is still on the server. Reading it there keeps the user out of
+    // the setup screen.
+    const homeRoute = readFileSync(
+      resolve(ROOT, "src", "components", "shell", "HomeRoute.tsx"),
+      "utf8",
+    );
+    expect(homeRoute).toContain("loadStudentProfile(user.id)");
+    expect(homeRoute).toContain("safeSet(STUDENT_KEY, JSON.stringify(merged))");
+  });
+
+  it("lets a returning user past the setup screen", () => {
+    // `student_profiles` has no name column, so the class row can only say
+    // which class the student is in. Reading the name from it meant the gate
+    // could never pass and every returning user was sent back to setup.
+    expect(setupSource).toContain("if (remote && remote.department)");
+    expect(setupSource).not.toContain("remote.name");
+  });
+
+  it("waits for the display name before deciding", () => {
+    // The name is read from `profiles` after the session is applied, so it
+    // arrives a moment after the user. The gate has to wait for it, or a
+    // returning user is sent back to setup on a race.
+    expect(setupSource).toContain("if (!displayName) return;");
+    expect(setupSource).toContain("checkedUser.current === user.id");
   });
 });

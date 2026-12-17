@@ -50,6 +50,7 @@ import {
   writeRoutineView,
   type RoutineViewSelection,
 } from "@/lib/routine-view";
+import { defaultRoutineDay, resolveRoutineDay, type Day as RoutineDay } from "@/lib/routine-day";
 import { resolveTeacher } from "@/lib/routine-teachers";
 import { phoneHref, TEACHERS, type Teacher } from "@/lib/teachers";
 import { INSTITUTES } from "@/lib/campus-data";
@@ -73,6 +74,13 @@ interface Props {
   isSuper?: boolean;
   teachers?: Teacher[];
   onSelectRoom?: (room: string) => void;
+  /**
+   * The day to show, from the URL (`?day=Sun`). The screen is controlled: the
+   * caller owns the selection so it can live in the URL.
+   */
+  selectedDay?: RoutineDay;
+  /** Called when the student picks another day. */
+  onSelectDay?: (day: RoutineDay) => void;
 }
 
 const DAY_LABEL: Record<Day, string> = {
@@ -171,12 +179,22 @@ function RoutineBody({
   routine,
   teachers,
   onSelectRoom,
+  selectedDay,
+  onSelectDay,
 }: {
   routine: Routine;
   teachers: Teacher[];
   onSelectRoom?: (room: string) => void;
+  /** The day to show. `null` means the screen picks it itself. */
+  selectedDay?: RoutineDay;
+  /** Called when the student picks another day. */
+  onSelectDay?: (day: RoutineDay) => void;
 }) {
-  const [activeDay, setActiveDay] = useState<Day>(() => dhakaNow().day ?? "Sun");
+  // The day the screen shows. When the caller owns the selection (the URL
+  // does), `selectedDay` wins; otherwise the screen keeps it locally.
+  const [localDay, setLocalDay] = useState<RoutineDay>(() => defaultRoutineDay());
+  const isControlled = selectedDay !== undefined;
+  const activeDay = isControlled ? selectedDay : localDay;
   const [weekOpen, setWeekOpen] = useState(false);
   const [subjectsOpen, setSubjectsOpen] = useState(false);
   const [teacherInfo, setTeacherInfo] = useState<Teacher | null>(null);
@@ -190,9 +208,23 @@ function RoutineBody({
   const tick = useNow(1000);
 
   // The day can change while the screen is open (Dhaka midnight).
+  //
+  // The effect watches the Dhaka DAY, not the clock tick. A one-second tick
+  // used to reset the selection back to today on every second, which is what
+  // made tapping another day snap straight back. Comparing the day key means
+  // only a real calendar rollover moves the selection.
+  const todayKey = dhakaNow(tick).day ?? "Sun";
   useEffect(() => {
-    setActiveDay(dhakaNow(tick).day ?? "Sun");
-  }, [tick]);
+    if (isControlled) return;
+    setLocalDay(todayKey);
+  }, [todayKey, isControlled]);
+
+  // When the caller owns the selection, a new day in the URL is the new
+  // selection. This is a plain derived value, so it needs no effect.
+  const setActiveDay = (day: RoutineDay) => {
+    if (onSelectDay) onSelectDay(day);
+    if (!isControlled) setLocalDay(day);
+  };
 
   const now = tick;
   const isTodayTab = activeDay === dhakaNow(tick).day;
@@ -557,6 +589,8 @@ export function RoutineView({
   isSuper = false,
   teachers = TEACHERS,
   onSelectRoom,
+  selectedDay,
+  onSelectDay,
 }: Props) {
   const [selection, setSelection] = useState<RoutineViewSelection>(() => {
     if (initialSemester !== undefined) {
@@ -681,6 +715,8 @@ export function RoutineView({
           routine={routine}
           teachers={teachers}
           {...(onSelectRoom ? { onSelectRoom } : {})}
+          {...(selectedDay ? { selectedDay } : {})}
+          {...(onSelectDay ? { onSelectDay } : {})}
         />
       ) : (
         <p className="rounded-3xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground font-bangla">
