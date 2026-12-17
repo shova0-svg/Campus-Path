@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   buildManifest,
+  stampWorkerVersion,
   SHELL_KEY,
   SHELL_ROUTES,
 } from "../../scripts/generate-precache-manifest.mjs";
@@ -146,5 +147,52 @@ describe("precache manifest generation", () => {
       "/assets/mmm.js",
       "/assets/zzz.js",
     ]);
+  });
+});
+
+describe("service worker build stamping", () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "stamp-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("writes the build version into the built worker", () => {
+    // A browser installs a new worker only when sw.js changes bytes. Without
+    // this, a deploy that renamed chunks would never reach an installed app.
+    fs.writeFileSync(path.join(dir, "sw.js"), 'const BUILD_VERSION = "dev";\n');
+
+    expect(stampWorkerVersion(dir, "abc123def456")).toBe(true);
+    expect(fs.readFileSync(path.join(dir, "sw.js"), "utf8")).toContain(
+      'const BUILD_VERSION = "abc123def456";',
+    );
+  });
+
+  it("changes the worker bytes so the browser sees an update", () => {
+    fs.writeFileSync(path.join(dir, "sw.js"), 'const BUILD_VERSION = "dev";\n');
+    stampWorkerVersion(dir, "first");
+    const afterFirst = fs.readFileSync(path.join(dir, "sw.js"), "utf8");
+
+    stampWorkerVersion(dir, "second");
+    const afterSecond = fs.readFileSync(path.join(dir, "sw.js"), "utf8");
+
+    expect(afterSecond).not.toBe(afterFirst);
+  });
+
+  it("is idempotent for the same version", () => {
+    fs.writeFileSync(path.join(dir, "sw.js"), 'const BUILD_VERSION = "dev";\n');
+    stampWorkerVersion(dir, "abc123def456");
+    const once = fs.readFileSync(path.join(dir, "sw.js"), "utf8");
+
+    expect(stampWorkerVersion(dir, "abc123def456")).toBe(false);
+    expect(fs.readFileSync(path.join(dir, "sw.js"), "utf8")).toBe(once);
+  });
+
+  it("reports when there is no worker to stamp", () => {
+    expect(stampWorkerVersion(dir, "abc123def456")).toBe(false);
   });
 });

@@ -78,6 +78,12 @@ async function loadDisplayName(user: User): Promise<string> {
   }
 }
 
+/** The name to show before any request has answered. */
+function cachedDisplayName(user: User): string {
+  const cached = readCachedUser();
+  return cached?.name || (user.email ?? "").split("@")[0] || "Student";
+}
+
 /** Single place that listens to sign-in / sign-out for the whole app. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -105,8 +111,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               ? meta["name"]
               : (readCachedUser()?.name ?? ""),
       });
+      // Show the cached name straight away. Offline the `profiles` query below
+      // only answers once the request times out, which took about twelve
+      // seconds and left the account header reading "Not signed in" to a
+      // student who was signed in.
+      setDisplayNameState(cachedDisplayName(next));
       window.setTimeout(() => {
-        void loadDisplayName(next).then((name) => active && setDisplayNameState(name));
+        void loadDisplayName(next).then((name) => {
+          if (!active) return;
+          setDisplayNameState(name);
+          // The name has to be written back to the cache as well as to state.
+          // Offline, `loadDisplayName` cannot reach `profiles` and falls back
+          // to whatever is cached, so a name that was only ever resolved
+          // online would be lost on the next offline start and the account
+          // header would read "Not signed in" to a signed-in student.
+          const cached = readCachedUser();
+          if (cached && cached.name !== name) writeCachedUser({ ...cached, name });
+        });
       }, 0);
     };
 

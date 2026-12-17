@@ -13,3 +13,4 @@ export interface PrecacheManifest {
 }
 
 export declare function buildManifest(staticDir: string): PrecacheManifest;
+export declare function stampWorkerVersion(staticDir: string, version: string): boolean;

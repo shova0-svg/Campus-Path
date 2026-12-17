@@ -117,6 +117,34 @@ export function buildManifest(staticDir) {
   };
 }
 
+/**
+ * Stamps the build version into the built service worker.
+ *
+ * A browser only installs a new service worker when the bytes of `sw.js`
+ * change; it re-checks on navigation and on `registration.update()`, and
+ * compares the fetched script with the one it has. The precache manifest is
+ * fetched *by* the worker, so a build that only changed the manifest would
+ * never be noticed and the installed app would keep serving the old assets
+ * until the worker itself was edited by hand.
+ *
+ * Writing the version into the script makes every build that changes any
+ * precached file produce a different `sw.js`, which is what makes an update
+ * reach a device that has the app installed.
+ */
+export function stampWorkerVersion(staticDir, version) {
+  const workerPath = path.join(staticDir, "sw.js");
+  if (!fs.existsSync(workerPath)) return false;
+
+  const source = fs.readFileSync(workerPath, "utf8");
+  const stamped = source.replace(
+    /^const BUILD_VERSION = ".*";$/m,
+    `const BUILD_VERSION = "${version}";`,
+  );
+  if (stamped === source) return false;
+  fs.writeFileSync(workerPath, stamped);
+  return true;
+}
+
 function main() {
   const staticDir = path.resolve(process.argv[2] ?? ".vercel/output/static");
   const outFile = path.resolve(
@@ -130,12 +158,14 @@ function main() {
 
   const manifest = buildManifest(staticDir);
   fs.writeFileSync(outFile, `${JSON.stringify(manifest, null, 2)}\n`);
+  const stamped = stampWorkerVersion(staticDir, manifest.version);
 
   console.log(
     `precache manifest: ${manifest.count} files, ` +
       `${(manifest.bytes / 1048576).toFixed(2)} MB on disk, version ${manifest.version}`,
   );
   console.log(`  wrote ${outFile}`);
+  console.log(`  service worker ${stamped ? "stamped with the build version" : "already stamped"}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

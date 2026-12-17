@@ -12,6 +12,17 @@ const NAVIGATION_TIMEOUT_MS = 3000;
 const STRATEGY_VERSION = "v28";
 
 /**
+ * Stamped by `scripts/generate-precache-manifest.mjs` after every build.
+ *
+ * A browser installs a new service worker only when `sw.js` changes bytes. The
+ * precache list lives in a separate manifest that the worker fetches itself, so
+ * without this constant a deploy that only renamed chunks would never reach an
+ * installed app — the old worker would keep serving asset names the new build
+ * no longer has. Do not edit by hand; the build script owns it.
+ */
+const BUILD_VERSION = "dev";
+
+/**
  * Runtime cache for images and fonts that were not in the precache list.
  *
  * It is deliberately *not* versioned per build: the photos in it belong to
@@ -292,7 +303,10 @@ self.addEventListener("install", (event) => {
       if (!response.ok) throw new Error(`precache manifest: HTTP ${response.status}`);
       const manifest = await response.json();
 
-      const name = `${PRECACHE_PREFIX}${manifest.version}`;
+      // The build version is stamped into this script, so a worker that has it
+      // already knows which cache it is building. Falling back to the manifest
+      // keeps an unstamped development worker working.
+      const name = `${PRECACHE_PREFIX}${BUILD_VERSION === "dev" ? manifest.version : BUILD_VERSION}`;
       const cache = await caches.open(name);
       const assets = Array.isArray(manifest.assets) ? manifest.assets : [];
 

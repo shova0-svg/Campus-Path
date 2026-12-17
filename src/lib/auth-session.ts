@@ -72,9 +72,13 @@ export const PERSONAL_STORAGE_KEYS = [
   "sohoj-rasta-teachers-v2",
   "sohoj-rasta-admins-v1",
   "sohoj-rasta-shop-feed-v1",
+  "sohoj-rasta-my-shop-v1",
   "sohoj-notices-v1",
   "sohoj-notice-sources-v1",
   "class-updates-seen-v1",
+  // When each cache was last written; harmless alone, but it describes what
+  // this person had on the device.
+  "sohoj-rasta-sync-times",
   // This user's own activity.
   "shop-recently-viewed-v1",
   "sohoj-rasta-route-choice-v1",
@@ -82,6 +86,16 @@ export const PERSONAL_STORAGE_KEYS = [
   "sohoj-rasta-push-endpoint",
   "sohoj-rasta-last-push",
 ] as const;
+
+/**
+ * Prefixes of keys that are built at runtime and cannot be listed by name.
+ *
+ * The class-update cache is keyed per class — `class-updates-v1:<institute>:<dept>:<sem>:<shift>` —
+ * so there is one key per class a student has opened. A fixed list would miss
+ * every one of them, and the previous student's updates would still be on the
+ * device for the next person to read.
+ */
+export const PERSONAL_STORAGE_PREFIXES = ["class-updates-v1:"] as const;
 
 /**
  * The Supabase session key for this project.
@@ -110,6 +124,19 @@ function supabaseSessionKey(): string | null {
 export function clearPersonalData(): void {
   if (typeof window === "undefined") return;
   for (const key of PERSONAL_STORAGE_KEYS) safeRemove(key);
+
+  // Keys built at runtime have to be found by scanning, because their names
+  // depend on which class the student opened.
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (!key) continue;
+      if (PERSONAL_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix))) safeRemove(key);
+    }
+  } catch {
+    // Storage unreadable; the fixed keys above were still removed.
+  }
+
   const sessionKey = supabaseSessionKey();
   if (sessionKey) safeRemove(sessionKey);
   // IndexedDB is where the offline data store lives; it is wiped by the store
