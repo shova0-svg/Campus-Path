@@ -1,5 +1,5 @@
 import { safeGet, safeSet, safeRemove } from "@/lib/storage";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -8,6 +8,15 @@ interface AuthState {
   displayName: string | null;
   loading: boolean;
   signOut: () => Promise<void>;
+  /**
+   * Publishes a new display name.
+   *
+   * The name is read from `profiles` once, when the session is applied. After
+   * the profile is saved the new name has to be pushed into the context, or
+   * the account header and the Home greeting keep showing the old one until
+   * the app is reloaded.
+   */
+  setDisplayName: (name: string) => void;
 }
 
 const AuthContext = createContext<AuthState>({
@@ -15,6 +24,7 @@ const AuthContext = createContext<AuthState>({
   displayName: null,
   loading: true,
   signOut: async () => {},
+  setDisplayName: () => {},
 });
 
 const CACHE_KEY = "sohoj-rasta-auth-cache";
@@ -82,7 +92,7 @@ async function loadDisplayName(user: User): Promise<string> {
 /** Single place that listens to sign-in / sign-out for the whole app. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [displayName, setDisplayNameState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -92,12 +102,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(next);
       setLoading(false);
       if (!next) {
-        setDisplayName(null);
+        setDisplayNameState(null);
         return;
       }
       writeCache(next);
       window.setTimeout(() => {
-        void loadDisplayName(next).then((name) => active && setDisplayName(name));
+        void loadDisplayName(next).then((name) => active && setDisplayNameState(name));
       }, 0);
     };
 
@@ -140,8 +150,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const setDisplayName = useCallback((name: string) => {
+    setDisplayNameState(name);
+    // The cached name is the offline fallback, so it has to follow.
+    const cached = readCache();
+    if (!cached) return;
+    try {
+      safeSet(CACHE_KEY, JSON.stringify({ ...cached, name } satisfies CachedUser));
+    } catch {
+      /* storage blocked */
+    }
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, displayName, loading, signOut }}>
+    <AuthContext.Provider value={{ user, displayName, loading, signOut, setDisplayName }}>
       {children}
     </AuthContext.Provider>
   );

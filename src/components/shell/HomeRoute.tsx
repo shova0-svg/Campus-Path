@@ -118,6 +118,7 @@ import { HomeStatusCard } from "@/components/shell/HomeStatusCard";
 import { todayClassCount } from "@/lib/home-today";
 import { HomeTiles } from "@/components/shell/HomeTiles";
 import { isPanelId, type PanelId } from "@/lib/home-panels";
+import { isRoutineDay, type Day } from "@/lib/routine-day";
 import {
   deleteTeacher,
   teacherForSave,
@@ -164,9 +165,20 @@ export function HomeRoute() {
 
   // The sheet that is open lives in the URL, so the phone Back button closes
   // it and a panel can be shared or reloaded.
-  const search = useSearch({ strict: false }) as { panel?: string };
+  const search = useSearch({ strict: false }) as { panel?: string; day?: string };
   const panelParam = isPanelId(search.panel) ? search.panel : null;
   const [openPanel, setOpenPanel] = useState<PanelId | null>(null);
+
+  // The routine's selected day lives in the URL too (`?day=Sun`), so a
+  // reload, a Back gesture and a shared link all show the same day.
+  const dayParam = isRoutineDay(search.day) ? search.day : null;
+
+  function selectDay(day: Day) {
+    void navigate({
+      to: "/",
+      search: (prev) => ({ ...prev, panel: "routine", day }),
+    });
+  }
 
   // Keep the URL and the open sheet in step, in both directions.
   useEffect(() => {
@@ -792,6 +804,8 @@ export function HomeRoute() {
             instituteId={institute.id}
             isSuper={isSuper}
             teachers={allTeachers}
+            {...(dayParam ? { selectedDay: dayParam } : {})}
+            onSelectDay={selectDay}
           />
         </DetailSheet>
 

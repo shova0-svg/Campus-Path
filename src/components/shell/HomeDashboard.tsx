@@ -24,6 +24,8 @@ interface Props {
   /** How many updates have not been read yet. */
   unreadCount: number;
   /** The full institute routines, used for today's timeline fallback. */
+  /** Opens the journey sheet, which carries the walking route. */
+  onOpenJourney: () => void;
 }
 
 /**
@@ -35,13 +37,21 @@ interface Props {
  * routine timeline and the quick actions, while the side column carries the
  * class updates, the live-campus list and the quick actions.
  */
-export function HomeDashboard({ profile, journey, buildings, live, updates, unreadCount }: Props) {
+export function HomeDashboard({
+  profile,
+  journey,
+  buildings,
+  live,
+  updates,
+  unreadCount,
+  onOpenJourney,
+}: Props) {
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px]">
       {/* The primary column. `min-w-0` lets the horizontally scrolling routine
           strip shrink instead of forcing the grid track wider than the screen. */}
       <div className="min-w-0 space-y-5">
-        <NowCard profile={profile} />
+        <NowCard profile={profile} onOpenJourney={onOpenJourney} />
 
         {journey && <JourneyPanel journey={journey} buildings={buildings} />}
 
