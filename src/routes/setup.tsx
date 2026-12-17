@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { BookOpen, CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -115,16 +115,24 @@ function SetupPage() {
   // The name comes from the account profile, not from the class profile:
   // `student_profiles` has no name column, so the class row can only say
   // which class the student is in.
+  //
+  // The check runs once the user and the display name are both known. The
+  // display name is read from `profiles` after the session is applied, so it
+  // can arrive a moment after the user does; waiting for it avoids sending a
+  // returning user back to setup on a race.
+  const checkedUser = useRef<string | null>(null);
   useEffect(() => {
-    if (!checking) return;
     if (!user?.id) return;
+    if (!displayName) return;
+    if (checkedUser.current === user.id) return;
+    checkedUser.current = user.id;
     void loadStudentProfile(user.id).then((remote) => {
       setChecking(false);
-      if (remote && remote.department && displayName) {
+      if (remote && remote.department) {
         void navigate({ to: "/", replace: true });
       }
     });
-  }, [checking, user?.id, navigate, displayName]);
+  }, [user?.id, navigate, displayName]);
 
   async function handleSave() {
     if (!user) return;

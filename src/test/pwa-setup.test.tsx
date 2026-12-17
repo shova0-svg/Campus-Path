@@ -245,11 +245,31 @@ describe("first-run account setup", () => {
     expect(homeRoute).toContain('navigate({ to: "/setup", replace: true })');
   });
 
+  it("reads the class profile from the server when the local cache is empty", () => {
+    // A returning user on a new phone has no local cache, but the class
+    // profile is still on the server. Reading it there keeps the user out of
+    // the setup screen.
+    const homeRoute = readFileSync(
+      resolve(ROOT, "src", "components", "shell", "HomeRoute.tsx"),
+      "utf8",
+    );
+    expect(homeRoute).toContain("loadStudentProfile(user.id)");
+    expect(homeRoute).toContain("safeSet(STUDENT_KEY, JSON.stringify(merged))");
+  });
+
   it("lets a returning user past the setup screen", () => {
     // `student_profiles` has no name column, so the class row can only say
     // which class the student is in. Reading the name from it meant the gate
     // could never pass and every returning user was sent back to setup.
-    expect(setupSource).toContain("if (remote && remote.department && displayName)");
+    expect(setupSource).toContain("if (remote && remote.department)");
     expect(setupSource).not.toContain("remote.name");
+  });
+
+  it("waits for the display name before deciding", () => {
+    // The name is read from `profiles` after the session is applied, so it
+    // arrives a moment after the user. The gate has to wait for it, or a
+    // returning user is sent back to setup on a race.
+    expect(setupSource).toContain("if (!displayName) return;");
+    expect(setupSource).toContain("checkedUser.current === user.id");
   });
 });

@@ -11,7 +11,7 @@
  * feature that used to sit inline now opens in a sheet or on its own page,
  * so nothing is more than one tap away.
  */
-import { safeGet } from "@/lib/storage";
+import { safeGet, safeSet } from "@/lib/storage";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
@@ -112,6 +112,7 @@ import {
   STUDENT_KEY,
   type StudentProfile,
 } from "@/lib/student";
+import { loadStudentProfile } from "@/lib/repo/student";
 import { DetailSheet } from "@/components/shell/DetailSheet";
 import { HomeAlertStrip } from "@/components/shell/HomeAlertStrip";
 import { HomeStatusCard } from "@/components/shell/HomeStatusCard";
@@ -232,14 +233,32 @@ export function HomeRoute() {
     if (!user) return; // signed-out visitors see the landing page
     const saved = parseStudent(safeGet(STUDENT_KEY));
     if (!saved) {
-      // No class details yet — send the user to the setup screen, which
-      // collects them before the dashboard opens.
-      void navigate({ to: "/setup", replace: true });
-      return;
+      // The local cache is empty. The class profile may still be on the
+      // server — a returning user on a new phone has no cache yet — so the
+      // server copy is read before asking for the details again.
+      let active = true;
+      void loadStudentProfile(user.id).then((remote) => {
+        if (!active) return;
+        if (!remote) {
+          // No class details anywhere — send the user to the setup screen,
+          // which collects them before the dashboard opens.
+          void navigate({ to: "/setup", replace: true });
+          return;
+        }
+        const merged = { ...remote, email: user.email ?? remote.email };
+        safeSet(STUDENT_KEY, JSON.stringify(merged));
+        setStudentProfile(merged);
+        setInstituteId(merged.instituteId);
+        setFormInstituteId(merged.instituteId);
+      });
+      return () => {
+        active = false;
+      };
     }
     setStudentProfile(saved);
     setInstituteId(saved.instituteId);
     setFormInstituteId(saved.instituteId);
+    return undefined;
   }, [authLoading, user, navigate]);
 
   useEffect(() => {
