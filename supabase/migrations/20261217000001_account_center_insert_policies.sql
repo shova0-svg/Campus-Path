@@ -1,4 +1,4 @@
--- Account Center write permissions.
+-- Account Center: allow a user to create their own `profiles` row.
 --
 -- The `profiles` row is created for a new user by the `handle_new_user`
 -- trigger, so the table only ever needed SELECT and UPDATE. The Account
@@ -8,19 +8,17 @@
 --
 --   42501 new row violates row-level security policy for table "profiles"
 --
--- so "Save" on the Edit profile screen never wrote anything. The same applies
--- to `user_settings`, whose row the `handle_new_user_settings` trigger
--- creates: an upsert there failed with a duplicate-key error.
+-- so "Save" on the Edit profile screen never wrote anything.
 --
--- This migration adds the missing INSERT policies so a row can be created by
--- its owner, and nothing else: the policies still only ever match auth.uid().
+-- The save handler now updates first and inserts only when no row comes back,
+-- so this policy is the safety net for a profile row that was never created
+-- (for example a user created before the trigger existed).
+--
+-- The policy grants nothing beyond what the owner already has: it only ever
+-- matches auth.uid(), exactly like the existing SELECT and UPDATE policies.
 
--- 1. profiles ---------------------------------------------------------------
 drop policy if exists "profiles own insert" on public.profiles;
-create policy "profiles own insert" on public.profiles for insert to authenticated
-  with check (id = auth.uid());
 
--- 2. user_settings ----------------------------------------------------------
-drop policy if exists "user_settings own insert" on public.user_settings;
-create policy "user_settings own insert" on public.user_settings for insert to authenticated
+create policy "profiles own insert" on public.profiles
+  for insert to authenticated
   with check (id = auth.uid());
