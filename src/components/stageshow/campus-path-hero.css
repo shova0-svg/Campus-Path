@@ -1,0 +1,863 @@
+/* The Campus Path hero demo (CampusPathHero.tsx).
+
+   A device pair. The app on a phone is the hero: it hangs off the bottom of
+   the stage, the way a product page crops a phone. The Next Class Journey
+   card is a satellite that straddles the phone's right edge, so the card and
+   the phone read as one picture of one journey.
+
+   The app's own tokens are already on the stage (campus-path.look.css), so
+   this file only draws the app: the phone's screen content and the card.
+
+   The Stage's className lands on its .ss-fit wrapper, so everything here is
+   scoped from that wrapper down to the stage it holds. */
+
+/* The stage sits directly on the landing page, so it is not a plate: the
+   page is the ground. The canvas is transparent and the page's own gradient
+   shows through it, so the stage has no edge of its own — only the objects
+   in it. */
+.ss-fit.cp-hero .ss-stage {
+  overflow: hidden;
+  background: transparent;
+}
+
+/* A wash of the ice tone behind the phone, so the hero stands off the canvas
+   without a plate under it. It is a painted surface, which is also what the
+   card's rows sit on.
+
+   The wash must reach zero before the stage's own edges, or the stage reads
+   as a rectangle: a gradient that is still painting at the box's edge is a
+   visible line along it. Both stops here end inside the box, so the wash has
+   no edge to see. */
+.ss-fit.cp-hero .cp-hero__wash {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(62% 58% at 34% 96%, rgba(159, 216, 230, 0.13), transparent 100%),
+    radial-gradient(54% 46% at 46% 30%, rgba(159, 216, 230, 0.06), transparent 100%);
+}
+
+/* The phone: the hero. It hangs off the bottom edge, on the left, so the
+   card has the right of the stage to itself. The card straddles its right
+   edge by a hand's width, over the screen's margin, not over its content. */
+.ss-fit.cp-hero .cp-phone {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  box-shadow:
+    0 0 0 1px rgba(159, 216, 230, 0.18),
+    0 44px 84px -28px rgba(0, 0, 0, 0.88);
+}
+
+/* ── The app on the screen ──────────────────────────────────────────────
+   Inside the phone's screen one unit is one app point, so the type here is
+   the size iOS uses. */
+
+.cp-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* The journey card straddles the phone's right edge, so the app keeps a
+     wider margin on that side: its content stops clear of the card, and the
+     card sits over the app's own margin the way it sits over the phone's
+     bezel. The card's left edge falls on the phone's screen, so the margin
+     has to clear the card's shadow as well as the card itself. */
+  padding: 0 52px 0 16px;
+  background: #0b1f3a;
+  color: #f1f5fa;
+  font-family: var(--cp-font);
+}
+
+.cp-app__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 2px 2px 10px;
+}
+
+.cp-app__title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #f1f5fa;
+}
+
+.cp-app__day {
+  font-size: 13px;
+  font-weight: 500;
+  color: #9fd8e6;
+}
+
+/* Right now: the class that is running */
+.cp-now {
+  padding: 12px 14px 13px;
+  border-radius: 14px;
+  background: #16325a;
+  box-shadow: inset 0 1px 0 rgba(159, 216, 230, 0.14);
+}
+
+.cp-now__eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6fd3a8;
+}
+
+.cp-now__subject {
+  display: block;
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #f1f5fa;
+}
+
+.cp-now__sub {
+  display: block;
+  margin-top: 3px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #b4c4d8;
+}
+
+.cp-now__chip {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(159, 216, 230, 0.14);
+  font-size: 11px;
+  font-weight: 600;
+  color: #9fd8e6;
+}
+
+/* The class in progress: a bar that is filled, not a placeholder */
+.cp-now__bar {
+  display: block;
+  height: 4px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(159, 216, 230, 0.16);
+}
+
+.cp-now__fill {
+  display: block;
+  width: 62%;
+  height: 100%;
+  border-radius: inherit;
+  background: #6fd3a8;
+}
+
+/* Next class: the subject of the story */
+.cp-next {
+  margin-top: 9px;
+  padding: 12px 14px 13px;
+  border-radius: 14px;
+  background: #e7eef6;
+}
+
+.cp-next__label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4a5a70;
+}
+
+.cp-next__subject {
+  display: block;
+  margin-top: 3px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0b1f3a;
+}
+
+/* The class line and its room. It is one run of text: the room and the walk
+   that follows it belong to the same line, so the line is set inline and the
+   gap above it is padding, not a margin, which an inline box would drop. */
+.cp-next__sub {
+  display: inline;
+  padding-top: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 17px;
+  color: #4a5a70;
+}
+
+/* The subject's own line is tall enough for its descenders, so the line below
+   never reaches up into it. */
+.cp-next__subject {
+  line-height: 22px;
+}
+
+.cp-next__leave {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f6b4f;
+}
+
+/* Quick actions: three, one icon set, one size */
+.cp-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.cp-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 4px 8px;
+  border-radius: 12px;
+  background: #11294a;
+}
+
+/* The quick action's glyph, on its own tile. The tile keeps its size when
+   the column is tight, so the glyph never shrinks into a speck. */
+.cp-action__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: rgba(159, 216, 230, 0.12);
+  color: #9fd8e6;
+}
+
+.cp-action__label {
+  font-size: 10px;
+  font-weight: 600;
+  color: #b4c4d8;
+}
+
+/* A quiet list of what is coming later, so the visible band of the phone is
+   filled to the crop and the screen does not end in empty space */
+.cp-upcoming {
+  margin-top: 11px;
+}
+
+.cp-upcoming__head {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8a9db8;
+}
+
+.cp-upcoming__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(159, 216, 230, 0.13);
+}
+
+.cp-upcoming__subject {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f1f5fa;
+}
+
+.cp-upcoming__room {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #8a9db8;
+}
+
+/* The tab bar at the foot of the screen */
+.cp-tabs {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-top: auto;
+  padding: 9px 6px 12px;
+  border-top: 1px solid rgba(159, 216, 230, 0.13);
+}
+
+.cp-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.cp-tab__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: rgba(159, 216, 230, 0.1);
+  color: #8a9db8;
+}
+
+.cp-tab[data-on] .cp-tab__icon {
+  background: rgba(159, 216, 230, 0.2);
+  color: #9fd8e6;
+}
+
+.cp-tab__label {
+  font-size: 9px;
+  font-weight: 600;
+  color: #8a9db8;
+}
+
+.cp-tab[data-on] .cp-tab__label {
+  color: #9fd8e6;
+}
+
+/* ── The journey card: the satellite ────────────────────────────────────
+   A tall card that straddles the phone's right edge and runs off the bottom
+   of the stage, the way the phone does. The two objects share a top line and
+   both bleed off the foot, so the stage reads as one picture of one journey
+   rather than a phone with a note stuck to it. */
+
+.cp-card {
+  position: absolute;
+  top: 24px;
+  left: 296px;
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  /* The card is sized by what it holds: the figures, the foot, and the route
+     when the route is open. The route opens under the figures and runs past
+     the crop, the way the phone does, so the picture ends in the direction
+     the student walks. */
+  min-height: 0;
+  padding: 12px 16px 12px;
+  border-radius: 16px;
+  background: #16325a;
+  box-shadow:
+    inset 0 1px 0 rgba(159, 216, 230, 0.16),
+    0 0 0 1px rgba(159, 216, 230, 0.16),
+    0 24px 50px -18px rgba(0, 0, 0, 0.8);
+}
+
+.cp-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(159, 216, 230, 0.14);
+}
+
+.cp-card__eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f1f5fa;
+}
+
+.cp-card__day {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  color: #8a9db8;
+}
+
+.cp-card__row {
+  display: block;
+  padding: 7px 0;
+}
+
+/* The label and its time on one line, the way the real card reads: the
+   subject below, the teacher and the room under that */
+.cp-card__headrow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cp-card__row--next {
+  border-top: 1px solid rgba(159, 216, 230, 0.12);
+}
+
+.cp-card__row--walk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid rgba(159, 216, 230, 0.12);
+  padding-bottom: 12px;
+}
+
+.cp-card__body {
+  min-width: 0;
+}
+
+.cp-card__label {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #8a9db8;
+}
+
+.cp-card__label--next {
+  color: #9fd8e6;
+}
+
+/* The walk row's label sits over its figure. The figure is a counter, whose
+   own digits are a tall strip behind a one-line window, so it is set inline
+   and the label takes the line above it. */
+.cp-card__label--walk {
+  display: block;
+  margin-bottom: 5px;
+  line-height: 12px;
+}
+
+/* The leave time's label is the one the eye reads first, so it takes the
+   accent the walk's label gives up. */
+.cp-card__label--leave {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 12px;
+  color: #f6d98a;
+}
+
+/* The subject and its room on one line: the subject leads, the room is a
+   quiet suffix, the way the app writes a class line */
+.cp-card__subjectline {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-top: 3px;
+}
+
+.cp-card__subject {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #f1f5fa;
+}
+
+.cp-card__room {
+  font-size: 10px;
+  font-weight: 500;
+  color: #9fd8e6;
+}
+
+.cp-card__sub {
+  display: block;
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 500;
+  color: #b4c4d8;
+}
+
+.cp-card__time {
+  flex-shrink: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #f1f5fa;
+}
+
+/* The class that is running is context, not the answer: its time is one step
+   quieter than the class that is coming, so the eye lands on the next class
+   and then on the minute to leave. */
+.cp-card__time--quiet {
+  font-size: 14px;
+  font-weight: 600;
+  color: #9aa9bd;
+}
+
+/* The walk and the leave time: the two numbers of the story. They are set on
+   one baseline so the eye reads them as a pair — the walk, then the minute
+   it implies. The leave time is the larger of the two: it is the answer. */
+.cp-card__body--walk {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.cp-tile {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+
+.cp-tile--walk {
+  background: rgba(111, 211, 168, 0.18);
+  color: #6fd3a8;
+}
+
+.cp-card__bodytext {
+  display: block;
+}
+
+.cp-card__walk {
+  display: inline;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 19px;
+  color: #6fd3a8;
+}
+
+.cp-card__body--leave {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.cp-card__leave {
+  display: inline;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 19px;
+  font-variant-numeric: tabular-nums;
+  color: #f6d98a;
+}
+
+/* The route, revealed under the card's figures. It opens into the card's own
+   space and folds back into it, so the card never holds a void. */
+.cp-card__route {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.cp-route {
+  padding-top: 8px;
+  border-top: 1px solid rgba(159, 216, 230, 0.12);
+}
+
+.cp-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+}
+
+.cp-step__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: rgba(159, 216, 230, 0.14);
+  color: #9fd8e6;
+}
+
+.cp-step__body {
+  min-width: 0;
+}
+
+.cp-step__label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f1f5fa;
+}
+
+.cp-step__detail {
+  display: block;
+  margin-top: 1px;
+  font-size: 10px;
+  font-weight: 500;
+  color: #8a9db8;
+}
+
+/* The caption under the journey: a quiet line about where the numbers come
+   from. It has no rule of its own; the route's rule below separates them. */
+.cp-card__foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 8px 0 0;
+  color: #8a9db8;
+  /* The card's height changes as the route opens; a layer of its own keeps
+     the foot's text from stepping whole pixels while the box glides */
+  will-change: transform;
+  flex-shrink: 0;
+}
+
+/* ── The campus map ────────────────────────────────────────────────────
+   The card's own ground: the campus, the walk drawn across it, and where
+   the student is going. It is the app's map reduced to a card, so the card
+   shows the walk rather than naming it. */
+
+.cp-map {
+  flex-shrink: 0;
+  margin-top: 10px;
+  /* The padding is the same on every side: a card pads its content the same
+     all round, and the legend's own margin handles the gap under it. */
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #0d2340;
+  box-shadow: inset 0 0 0 1px rgba(159, 216, 230, 0.1);
+}
+
+.cp-map__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The campus ground: a lawn, a step darker than the card */
+.cp-map__ground {
+  fill: #0a1f39;
+}
+
+/* A tree line, so the ground reads as campus and not as an empty panel */
+.cp-map__tree {
+  fill: #123156;
+}
+
+/* The campus paths: the ground the walk is drawn over */
+.cp-map__path {
+  fill: none;
+  stroke: #24486f;
+}
+
+/* The walk itself. It is drawn when the route opens, from the block you are
+   in to the room you are going to. */
+.cp-map__walk {
+  fill: none;
+  stroke: #6fd3a8;
+  stroke-dasharray: 150;
+  stroke-dashoffset: 150;
+  transition: stroke-dashoffset 900ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.cp-map[data-open] .cp-map__walk {
+  stroke-dashoffset: 0;
+}
+
+/* The blocks: where you are and where you are going */
+.cp-map__block {
+  fill: #1b3b66;
+}
+
+.cp-map__blockline {
+  fill: none;
+  stroke: rgba(159, 216, 230, 0.28);
+  stroke-width: 1;
+}
+
+.cp-map__stairs {
+  fill: rgba(159, 216, 230, 0.22);
+}
+
+/* You: the dot with a ring around it */
+.cp-map__here {
+  fill: #9fd8e6;
+}
+
+.cp-map__herering {
+  fill: none;
+  stroke: rgba(159, 216, 230, 0.45);
+  stroke-width: 1.5;
+}
+
+/* The room: the destination, in the green of the walk */
+.cp-map__dest {
+  fill: #6fd3a8;
+}
+
+/* The legend: three keys, so the map is read without a caption */
+.cp-map__legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.cp-map__key {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cp-map__dot {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+}
+
+.cp-map__dot--here {
+  background: #9fd8e6;
+}
+
+.cp-map__dot--dest {
+  background: #6fd3a8;
+}
+
+.cp-map__dot--path {
+  background: #6fd3a8;
+  width: 12px;
+  height: 3px;
+  border-radius: 999px;
+}
+
+.cp-map__keytext {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: #8a9db8;
+}
+
+/* The route is the card's last word: it opens under the card's figures and
+   runs past the crop, the way the phone does. */
+.cp-card__route {
+  flex-shrink: 0;
+}
+
+.cp-card__foottext {
+  font-size: 9.5px;
+  font-weight: 500;
+}
+
+/* ── The compact design: the phone alone ─────────────────────────────────
+   A second design at 358, not a squeeze of the wide one. There is no room
+   for a device pair, so the phone is the whole stage, cropped at the top of
+   its own chrome, with the app carrying the journey by itself. The card
+   that floats beside it in the wide design is not drawn here, and the route
+   it carries opens inside the app instead.
+
+   The narrow stage draws the phone at half life size: the screen's own
+   points are scaled down twice over, once by the phone and once by the
+   stage, so a point of app type would land under 10px at the wide design's
+   sizes. The type inside the phone is therefore set at the size a real
+   phone uses — 16 for a caption, 17 for body, 22 for a heading — so what
+   the viewer reads is the size iOS reads it at, not a shrunken copy.
+
+   The app's lower half is left out: the route takes that ground, so the
+   list and the tab bar it would hold are not drawn. */
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-phone {
+  top: 16px;
+  left: 50%;
+  translate: -50% 0;
+}
+
+/* The card is the wide design's second object; the narrow design has no
+   room for it, so it is not drawn there. */
+
+/* The app's lower half is the route's ground */
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-tabs {
+  display: none;
+}
+
+/* The route, inside the app */
+.ss-fit.cp-hero .cp-next__route {
+  display: none;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-next__route {
+  display: block;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(11, 31, 58, 0.14);
+}
+
+/* The route opens above these, so they move down. A layer of their own
+   keeps their rows from stepping whole pixels while the box glides. */
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-actions,
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-upcoming {
+  will-change: transform;
+}
+
+/* The app's type, set for the narrow stage */
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-app {
+  padding: 0 24px 0 20px;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-app__title {
+  font-size: 32px;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-app__day {
+  font-size: 18px;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-now__subject,
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-next__subject {
+  font-size: 26px;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-now__sub,
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-next__sub {
+  font-size: 17px;
+}
+
+/* The line under the subject needs room of its own at this size: the
+   subject's descenders and the sub's ascenders would otherwise meet. */
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-next__sub {
+  padding-top: 7px;
+  line-height: 24px;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-next__subject {
+  line-height: 32px;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-now__eyebrow,
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-next__label {
+  font-size: 17px;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-now__chip {
+  font-size: 17px;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-next__leave {
+  font-size: 19px;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-action__label {
+  font-size: 16px;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-upcoming__head {
+  font-size: 16px;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-upcoming__subject {
+  font-size: 18px;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-upcoming__room {
+  font-size: 16px;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-step__label {
+  font-size: 18px;
+  color: #0b1f3a;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-step__detail {
+  font-size: 16px;
+  color: #4a5a70;
+}
+
+.ss-fit.cp-hero .ss-stage[data-layout="compact"] .cp-next__route .cp-step__icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(11, 31, 58, 0.1);
+  color: #0f6b4f;
+}
