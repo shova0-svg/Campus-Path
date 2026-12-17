@@ -1,6 +1,7 @@
 import { RoutineView } from "@/components/sohoj/RoutineView";
 import type { Teacher } from "@/lib/teachers";
 import { parseShift, type StudentProfile } from "@/lib/student";
+import type { Day } from "@/lib/routine-day";
 
 interface Props {
   /** The signed-in student's class profile, when there is one. */
@@ -13,6 +14,10 @@ interface Props {
   teachers: Teacher[];
   /** Called when a room in the routine is picked. */
   onSelectRoom?: (room: string) => void;
+  /** The day the routine shows, from the URL (`?day=Sun`). */
+  selectedDay?: Day;
+  /** Called when the student picks another day. */
+  onSelectDay?: (day: Day) => void;
 }
 
 /**
@@ -25,7 +30,15 @@ interface Props {
  * The routine used to be a tab inside the Home page. It has no route of its
  * own, so the tile opens it in a sheet instead.
  */
-export function RoutineSheetBody({ profile, instituteId, isSuper, teachers, onSelectRoom }: Props) {
+export function RoutineSheetBody({
+  profile,
+  instituteId,
+  isSuper,
+  teachers,
+  onSelectRoom,
+  selectedDay,
+  onSelectDay,
+}: Props) {
   return (
     <RoutineView
       profileSemester={profile?.semester ?? null}
@@ -36,6 +49,8 @@ export function RoutineSheetBody({ profile, instituteId, isSuper, teachers, onSe
       isSuper={isSuper}
       teachers={teachers}
       {...(onSelectRoom ? { onSelectRoom } : {})}
+      {...(selectedDay ? { selectedDay } : {})}
+      {...(onSelectDay ? { onSelectDay } : {})}
     />
   );
 }

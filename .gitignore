@@ -47,6 +47,9 @@ journey-shots/
 # Local DB backups (may contain user rows; never committed)
 .backup/
 
+# Stray Vercel env pulls (contain credentials; never committed)
+/production
+
 # Browser-journey screenshots (local evidence only; never committed)
 screenshots/
 

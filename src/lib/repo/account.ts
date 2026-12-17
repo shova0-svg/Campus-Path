@@ -64,13 +64,29 @@ export async function saveUserSettings(
   userId: string,
   patch: Partial<UserSettings>,
 ): Promise<UserSettings> {
-  const { data, error } = await db
+  const row = toRow(patch);
+  const columns = "language, theme, notification_sound, push_reminders, marketing_emails";
+
+  // An update first: the settings row is created by a trigger for every new
+  // user, so it normally exists. An upsert would turn a missing row into an
+  // insert, which the row-level security policy rejects.
+  const updated = await db
     .from("user_settings")
-    .upsert({ id: userId, ...toRow(patch) })
-    .select("language, theme, notification_sound, push_reminders, marketing_emails")
+    .update(row)
+    .eq("id", userId)
+    .select(columns)
     .maybeSingle();
-  if (error) throw error;
-  return data ? fromRow(data as Row) : { ...DEFAULT_SETTINGS, ...patch };
+  if (updated.error) throw updated.error;
+  if (updated.data) return fromRow(updated.data as Row);
+
+  // The row was missing after all, so create it.
+  const inserted = await db
+    .from("user_settings")
+    .insert({ id: userId, ...row })
+    .select(columns)
+    .maybeSingle();
+  if (inserted.error) throw inserted.error;
+  return inserted.data ? fromRow(inserted.data as Row) : { ...DEFAULT_SETTINGS, ...patch };
 }
 
 /** The signed-in user's display name, photo path and phone. */
@@ -118,11 +134,29 @@ export async function saveAccountProfile(
   if (patch.displayName !== undefined) row["display_name"] = patch.displayName;
   if (patch.avatarPath !== undefined) row["avatar_path"] = patch.avatarPath;
   if (patch.phone !== undefined) row["phone"] = patch.phone;
-  const { data, error } = await db
+  const columns = "display_name, avatar_path, phone";
+
+  // An update first: the profile row is created by a trigger for every new
+  // user, so it normally exists. An upsert would turn a missing row into an
+  // insert, which the row-level security policy rejects with 42501 — that is
+  // why saving the profile silently did nothing.
+  const updated = await db
     .from("profiles")
-    .upsert({ id: userId, ...row })
-    .select("display_name, avatar_path, phone")
+    .update(row)
+    .eq("id", userId)
+    .select(columns)
     .maybeSingle();
-  if (error) throw error;
-  return data ? profileFromRow(data as ProfileRow) : { ...EMPTY_PROFILE, ...patch };
+  if (updated.error) throw updated.error;
+  if (updated.data) return profileFromRow(updated.data as ProfileRow);
+
+  // The row was missing after all, so create it.
+  const inserted = await db
+    .from("profiles")
+    .insert({ id: userId, ...row })
+    .select(columns)
+    .maybeSingle();
+  if (inserted.error) throw inserted.error;
+  return inserted.data
+    ? profileFromRow(inserted.data as ProfileRow)
+    : { ...EMPTY_PROFILE, ...patch };
 }

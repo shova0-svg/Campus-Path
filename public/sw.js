@@ -1,5 +1,5 @@
 /* Campus Path service worker — offline-first app shell + data cache. */
-const CACHE = "campus-path-v22";
+const CACHE = "campus-path-v25";
 const CORE = [
   "/",
   "/auth",
@@ -125,31 +125,59 @@ self.addEventListener("fetch", (event) => {
   // Live notice fetches must never be served from the offline cache.
   if (url.pathname.startsWith("/api/")) return;
 
-  const cacheOk = (res) => {
-    if (res && res.ok && res.type === "basic") {
-      const copy = res.clone();
-      void caches.open(CACHE).then((c) => c.put(request, copy));
-    }
-    return res;
+  /**
+   * Puts a successful response in the cache, and returns the promise so the
+   * caller can keep the worker alive until the write is done.
+   *
+   * The write must be handed to `event.waitUntil()`. A fire-and-forget
+   * `caches.open().then(c.put())` is cut short when the browser tears the
+   * worker down, which silently loses the cache entry — the asset then never
+   * becomes available offline, and the installed app opens on a blank screen
+   * with no network to fall back on.
+   */
+  const cacheWrite = (res) => {
+    if (!(res && res.ok && res.type === "basic")) return Promise.resolve();
+    const copy = res.clone();
+    return caches
+      .open(CACHE)
+      .then((cache) => cache.put(request, copy))
+      .catch(() => {
+        // A full or unavailable cache must not break the response.
+      });
   };
 
   if (request.mode === "navigate") {
     // Network-first: a new deploy must never be hidden by an old cached shell.
     event.respondWith(
       fetch(request)
-        .then(cacheOk)
-        .catch(() => caches.match(request).then((hit) => hit || caches.match("/"))),
+        .then((res) => {
+          event.waitUntil(cacheWrite(res));
+          return res;
+        })
+        .catch(async () => {
+          // Offline: serve the cached shell for this route, or the cached
+          // home shell. The last one is a safety net — the app is a
+          // single-page app, so any cached shell boots the router.
+          const hit = await caches.match(request);
+          if (hit) return hit;
+          const fallback = await caches.match("/");
+          return fallback || Response.error();
+        }),
     );
     return;
   }
 
-  // Static assets: stale-while-revalidate, but only cache successful responses.
+  // Static assets: cache-first, but only cache successful responses. The
+  // filenames carry a content hash, so a hit is always the right version.
   event.respondWith(
     caches.match(request).then(
       (hit) =>
         hit ||
         fetch(request)
-          .then(cacheOk)
+          .then((res) => {
+            event.waitUntil(cacheWrite(res));
+            return res;
+          })
           .catch(() => Response.error()),
     ),
   );

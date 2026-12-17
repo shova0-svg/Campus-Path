@@ -11,7 +11,7 @@
  * feature that used to sit inline now opens in a sheet or on its own page,
  * so nothing is more than one tap away.
  */
-import { safeGet } from "@/lib/storage";
+import { safeGet, safeSet } from "@/lib/storage";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
@@ -112,12 +112,14 @@ import {
   STUDENT_KEY,
   type StudentProfile,
 } from "@/lib/student";
+import { loadStudentProfile } from "@/lib/repo/student";
 import { DetailSheet } from "@/components/shell/DetailSheet";
 import { HomeAlertStrip } from "@/components/shell/HomeAlertStrip";
 import { HomeStatusCard } from "@/components/shell/HomeStatusCard";
 import { todayClassCount } from "@/lib/home-today";
 import { HomeTiles } from "@/components/shell/HomeTiles";
 import { isPanelId, type PanelId } from "@/lib/home-panels";
+import { isRoutineDay, type Day } from "@/lib/routine-day";
 import {
   deleteTeacher,
   teacherForSave,
@@ -164,9 +166,20 @@ export function HomeRoute() {
 
   // The sheet that is open lives in the URL, so the phone Back button closes
   // it and a panel can be shared or reloaded.
-  const search = useSearch({ strict: false }) as { panel?: string };
+  const search = useSearch({ strict: false }) as { panel?: string; day?: string };
   const panelParam = isPanelId(search.panel) ? search.panel : null;
   const [openPanel, setOpenPanel] = useState<PanelId | null>(null);
+
+  // The routine's selected day lives in the URL too (`?day=Sun`), so a
+  // reload, a Back gesture and a shared link all show the same day.
+  const dayParam = isRoutineDay(search.day) ? search.day : null;
+
+  function selectDay(day: Day) {
+    void navigate({
+      to: "/",
+      search: (prev) => ({ ...prev, panel: "routine", day }),
+    });
+  }
 
   // Keep the URL and the open sheet in step, in both directions.
   useEffect(() => {
@@ -220,14 +233,32 @@ export function HomeRoute() {
     if (!user) return; // signed-out visitors see the landing page
     const saved = parseStudent(safeGet(STUDENT_KEY));
     if (!saved) {
-      // No class details yet — send the user to the setup screen, which
-      // collects them before the dashboard opens.
-      void navigate({ to: "/setup", replace: true });
-      return;
+      // The local cache is empty. The class profile may still be on the
+      // server — a returning user on a new phone has no cache yet — so the
+      // server copy is read before asking for the details again.
+      let active = true;
+      void loadStudentProfile(user.id).then((remote) => {
+        if (!active) return;
+        if (!remote) {
+          // No class details anywhere — send the user to the setup screen,
+          // which collects them before the dashboard opens.
+          void navigate({ to: "/setup", replace: true });
+          return;
+        }
+        const merged = { ...remote, email: user.email ?? remote.email };
+        safeSet(STUDENT_KEY, JSON.stringify(merged));
+        setStudentProfile(merged);
+        setInstituteId(merged.instituteId);
+        setFormInstituteId(merged.instituteId);
+      });
+      return () => {
+        active = false;
+      };
     }
     setStudentProfile(saved);
     setInstituteId(saved.instituteId);
     setFormInstituteId(saved.instituteId);
+    return undefined;
   }, [authLoading, user, navigate]);
 
   useEffect(() => {
@@ -792,6 +823,8 @@ export function HomeRoute() {
             instituteId={institute.id}
             isSuper={isSuper}
             teachers={allTeachers}
+            {...(dayParam ? { selectedDay: dayParam } : {})}
+            onSelectDay={selectDay}
           />
         </DetailSheet>
 
