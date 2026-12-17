@@ -244,4 +244,12 @@ describe("first-run account setup", () => {
     );
     expect(homeRoute).toContain('navigate({ to: "/setup", replace: true })');
   });
+
+  it("lets a returning user past the setup screen", () => {
+    // `student_profiles` has no name column, so the class row can only say
+    // which class the student is in. Reading the name from it meant the gate
+    // could never pass and every returning user was sent back to setup.
+    expect(setupSource).toContain("if (remote && remote.department && displayName)");
+    expect(setupSource).not.toContain("remote.name");
+  });
 });

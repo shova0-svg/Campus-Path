@@ -77,7 +77,9 @@ function SetupPage() {
     }
     void loadStudentProfile(user.id).then((remote) => {
       if (!active || !remote) return;
-      setName((prev) => prev || remote.name || "");
+      // The name lives in the account profile, not the class profile, so it
+      // comes from the auth context below. `student_profiles` has no name
+      // column, so the class row can only say which class the student is in.
       setInstituteId((prev) => prev || remote.instituteId);
       setDepartment((prev) => prev || departmentEnglish(remote.department));
       setSemester((prev) => (prev === "1" ? String(remote.semester) : prev));
@@ -109,16 +111,20 @@ function SetupPage() {
   // An account that already has a full profile does not need this screen.
   // The check waits for the server copy, so a returning user is not asked
   // again, and a new user is always asked.
+  //
+  // The name comes from the account profile, not from the class profile:
+  // `student_profiles` has no name column, so the class row can only say
+  // which class the student is in.
   useEffect(() => {
     if (!checking) return;
     if (!user?.id) return;
     void loadStudentProfile(user.id).then((remote) => {
       setChecking(false);
-      if (remote && remote.department && remote.name) {
+      if (remote && remote.department && displayName) {
         void navigate({ to: "/", replace: true });
       }
     });
-  }, [checking, user?.id, navigate]);
+  }, [checking, user?.id, navigate, displayName]);
 
   async function handleSave() {
     if (!user) return;
