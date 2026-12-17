@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { submitFeedback } from "@/lib/repo/feedback";
+import { enqueue } from "@/lib/outbox";
 import { parseStudent, STUDENT_KEY } from "@/lib/student";
 import {
   emptyFeedback,
@@ -54,13 +55,21 @@ export function FeedbackDialog({ open, onOpenChange, initial = {} }: Props) {
     const profile = parseStudent(safeGet(STUDENT_KEY));
     const instituteId = initial.instituteId ?? profile?.instituteId ?? "rpi";
     const { data } = await supabase.auth.getSession();
+    const userId = data.session?.user?.id ?? null;
     setSaving(true);
     try {
-      await submitFeedback(data.session?.user?.id ?? null, instituteId, draft);
+      await submitFeedback(userId, instituteId, draft);
       toast.success("Feedback sent — ধন্যবাদ!", { description: "Admin দেখতে পাবেন" });
       onOpenChange(false);
     } catch {
-      toast.error("Feedback পাঠানো যায় ni — offline থাকলে পরে চেষ্টা করুন");
+      // Feedback is append-only and cannot conflict with anything, so it is
+      // safe to keep it and send it when the connection comes back rather than
+      // telling the student to try again later.
+      await enqueue("feedback", { userId, instituteId, draft });
+      toast.success("Saved — ইন্টারনেট ফিরলে পাঠানো হবে", {
+        description: "Queued offline · অফলাইনে সংরক্ষিত",
+      });
+      onOpenChange(false);
     } finally {
       setSaving(false);
     }

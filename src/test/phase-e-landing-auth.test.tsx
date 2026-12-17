@@ -34,11 +34,28 @@ describe("landing copy", () => {
     expect(en.hero.primaryCta).toBe("Continue with Google");
     expect(en.hero.secondaryCta).toBe("See the app");
     expect(en.hero.trust).toEqual([
-      "Works offline",
+      // "Works offline" on its own was untrue: the app did not open at all with
+      // the network off. The claim now carries the condition it depends on.
+      "Works offline after one online visit",
       "Installs like an app",
       "Bangla + English",
       "Free for students",
     ]);
+  });
+
+  it("does not claim offline support without saying a first online visit is needed", () => {
+    for (const lang of ["en", "bn"] as const) {
+      const copy = landingCopy(lang);
+      const offlineBadge = copy.hero.trust[0];
+      const offlineFeature = copy.features.items.find((item) => item.id === "offline");
+      const offlineFaq = copy.faq.items.find((item) => item.id === "offline");
+
+      // The app cannot be installed from nothing, so every place that promises
+      // offline use has to name that condition.
+      expect(offlineBadge).toMatch(/online|অনলাইন/);
+      expect(offlineFeature?.body).toMatch(/internet|ইন্টারনেট/);
+      expect(offlineFaq?.answer).toMatch(/internet|ইন্টারনেট/);
+    }
   });
 
   it("carries the approved Bangla hero copy verbatim", () => {
