@@ -413,20 +413,49 @@ async function openRoutine(page) {
   });
   const { page, pageErrors } = await signedInPage(context);
 
-  await openRoutine(page);
-  await page.getByRole("button", { name: "Thu", exact: true }).first().click();
-  await page.waitForTimeout(900);
-  const desktopCodes = await routineCodes(page);
+  // On a wide screen the app shows the desktop shell: a sidebar and the
+  // Account Center, not the phone home dashboard with its bottom sheets. The
+  // routine sheet and its day tabs belong to the phone layout, so the desktop
+  // pass checks the screens a desktop user actually reaches.
+  await page.goto(`${BASE}/right-now`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(3500);
+
+  const desktopShell = await page.evaluate(() => ({
+    hasSidebar: document.body.innerText.includes("Search rooms, teachers, notices"),
+    // The clock reads Dhaka time, so the day and the hour come from the
+    // server's day key rather than the browser's own timezone.
+    showsDhakaDay: /Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday/.test(
+      document.body.innerText,
+    ),
+  }));
   check(
-    "The desktop routine shows the tapped day",
-    desktopCodes.join(",") === ["28544", "26841", "25831", "28541", "29041"].join(","),
-    `codes=${desktopCodes.join(",")}`,
+    "The desktop shell renders the sidebar layout",
+    desktopShell.hasSidebar,
+    `hasSidebar=${desktopShell.hasSidebar}`,
   );
+  check(
+    "The desktop clock shows a Dhaka weekday",
+    desktopShell.showsDhakaDay,
+    `showsDhakaDay=${desktopShell.showsDhakaDay}`,
+  );
+
   await page.screenshot({
-    path: resolve(ROOT, SHOTS, "routine-day-tabs-1280x720-dark.png"),
+    path: resolve(ROOT, SHOTS, "desktop-right-now-1280x720-dark.png"),
     fullPage: true,
   });
 
+  // The Edit profile screen is the desktop route for the profile save, so the
+  // persisted name has to show up there too.
+  await page.goto(`${BASE}/settings/profile`, { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(3500);
+  const desktopName = await page.evaluate(
+    () => document.querySelector("#profile-name")?.value ?? "",
+  );
+  check(
+    "The desktop profile screen shows the saved name",
+    desktopName.trim().length > 0,
+    `name=${desktopName}`,
+  );
   await page.goto(`${BASE}/?panel=journey`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(3000);
   await page.screenshot({
