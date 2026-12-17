@@ -115,29 +115,60 @@ async function completeSetup(page) {
 }
 
 /**
+ * Clears a controlled React input.
+ *
+ * `fill()` and select-all/delete do not raise the change event a controlled
+ * React input reads, so the field keeps its old value. The native value
+ * setter is used instead, with an `input` event, which is what React listens
+ * to.
+ */
+async function clearField(page, selector) {
+  await page.focus(selector);
+  await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return;
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype,
+      "value",
+    )?.set;
+    setter?.call(el, "");
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }, selector);
+  await page.keyboard.press("End");
+}
+
+/**
  * Types into a controlled React input.
  *
  * React re-renders the field on every keystroke and puts the caret back at
- * the start, so fast typing overwrites the beginning of the value. The caret
- * is pushed back to the end after each character, which keeps the whole
- * value.
+ * the start, so a fast keystroke can land before the re-render and land in
+ * the wrong place — the first character of the email was being dropped, which
+ * turned "zz-test-..." into "z-test-...".
+ *
+ * The caret is pushed to the end before and after every character. The whole
+ * value is then checked, and a field that did not come out right is cleared
+ * and typed again, so a character that lands in the wrong place cannot
+ * silently corrupt the field.
  *
  * The caret is moved with the `End` key rather than `setSelectionRange` or
  * `selectionStart`: both of those throw on an `email` input, because the HTML
  * spec forbids the selection APIs on that input type.
  */
 async function typeInto(page, selector, value) {
-  await page.focus(selector);
-  for (const ch of value) {
-    await page.keyboard.type(ch);
-    await page.keyboard.press("End");
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await clearField(page, selector);
+    for (const ch of value) {
+      await page.keyboard.press("End");
+      await page.keyboard.type(ch);
+      await page.keyboard.press("End");
+    }
+    const typed = await page.inputValue(selector);
+    if (typed === value) return;
   }
   const typed = await page.inputValue(selector);
-  if (typed !== value) {
-    throw new Error(
-      `${selector} holds ${JSON.stringify(typed)}, expected ${JSON.stringify(value)}`,
-    );
-  }
+  throw new Error(
+    `${selector} holds ${JSON.stringify(typed)}, expected ${JSON.stringify(value)}`,
+  );
 }
 
 /**
