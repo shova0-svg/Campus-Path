@@ -234,7 +234,7 @@ An assistant dialog over the student's own scope, served by the `campus-ai` Edge
 | **Account Center** | Bilingual profile, class, notification, appearance and about screens                                       | `/student`, `/settings/*`                     |
 | **Admin panel**    | 12 tabs: rooms, buildings, teachers, teacher accounts, CRs, QR, notices, feedback, AI, stats, admins, shop | `AdminPanel.tsx`                              |
 | **Feedback**       | One global dialog, prefillable from any card or error boundary                                             | `FeedbackDialog.tsx`                          |
-| **PWA**            | Installable, offline app shell, self-hosted fonts, no third-party requests on load                         | `public/sw.js`, `public/manifest.webmanifest` |
+| **PWA**            | Installable, full precache manifest, generic offline app shell, self-hosted fonts, no third-party requests on load | `public/sw.js`, `public/manifest.webmanifest`, `scripts/generate-precache-manifest.mjs` |
 
 ---
 
@@ -382,25 +382,45 @@ Three admin tabs are super-admin only: **CRs**, **Admins**, **Shop**.
 
 ## Offline behaviour
 
-Campus Path is designed to be useful with the network off.
+Campus Path is offline-first: after one online visit the installed app opens and works with the
+network off. The full design and the measured root causes are in [`docs/offline.md`](docs/offline.md).
 
-1. **Service worker** (`public/sw.js`, cache `campus-path-v18`) pre-caches the app shell: 14 routes,
-   the manifest, icons, brand mark and campus photo. Bump `const CACHE` after any app-shell change.
-2. **Stale-while-revalidate resources** (`createResource`): memory → `localStorage` → code seed.
-   `refresh()` returns early when `navigator.onLine` is false, so an offline device never burns
-   battery on doomed requests. A failed fetch keeps the last-known cache.
-3. **Code seeds are the final fallback.** Eight routines and 130 teachers ship in the bundle, so a
+1. **Service worker** (`public/sw.js`) installs from a build-generated
+   `precache-manifest.json` — every hashed JS/CSS chunk, both fonts, the icons, the campus
+   images and the web manifest — into a cache named after the build version
+   (`campus-path-v28-<build>`). The previous version's cache is kept until the new one is
+   complete and removed on activate. Bump `STRATEGY_VERSION` when the strategy itself changes.
+2. **Navigations** are network-first with a 3 s timeout, then the cached HTML for that URL, then a
+   generic app shell stored at `/__shell`. The shell is the SSR HTML of `/`; one copy boots any
+   route, because the client router re-resolves the URL when the dehydrated match does not line
+   up. A device that has never loaded the app gets a self-contained page saying so, in both
+   languages, instead of a splash that can never hydrate.
+3. **Stale-while-revalidate resources** (`createResource`): memory → `localStorage` →
+   IndexedDB → code seed. Values over 2 MB move to IndexedDB; the `localStorage` format is
+   unchanged so existing installs keep their cache. A failed fetch keeps the last-known cache.
+4. **Code seeds are the final fallback.** Eight routines and 130 teachers ship in the bundle, so a
    first-run offline device still has a routine and a directory.
-4. **Reachability is probed, not assumed.** `navigator.onLine` lies inside WebViews and captive
+5. **Reachability is probed, not assumed.** `navigator.onLine` lies inside WebViews and captive
    portals, so `probeReachable()` issues a real 3.5 s request and retries once before showing the
    offline banner.
-5. **Identity degrades to a read-only local user** so the app opens instead of bouncing to `/auth`.
-6. **Storage never kills a render.** `safeGet` / `safeSet` / `safeRemove` swallow the exceptions that
+6. **The session is never dropped because the network is gone.** Boot reads the cached session
+   from storage and verifies it only when the server actually answers; a request that never
+   reached the server keeps the session. A server rejection still signs out. Sign-out clears
+   every personal key, the IndexedDB store and the service worker's runtime image cache.
+7. **Storage never kills a render.** `safeGet` / `safeSet` / `safeRemove` swallow the exceptions that
    embedded and private browsers throw.
-7. **Fonts are self-hosted** — Inter (latin, 37 KB) and Noto Sans Bengali (105 KB), both variable
+8. **Fonts are self-hosted** — Inter (latin, 37 KB) and Noto Sans Bengali (105 KB), both variable
    and preloaded. A page load makes no third-party request. The only external embed in the app is
    the optional Google Map iframe on the campus map screen, and it is lazy and off by default — the
-   drawn site plan is the default view.
+   drawn site plan is the default view. Offline, the Google Map and Satellite tabs are replaced by
+   the campus plan and say so.
+
+### What needs a connection
+
+Signing in, Campus AI, the Google Map tab, photo uploads, and every write that is not feedback or a
+settings change (shop listings, requests, CR posts, admin edits, profile edits, account deletion).
+Offline these show a bilingual message instead of failing silently. Feedback and settings changes
+made offline are queued and sent when the connection returns.
 
 ---
 

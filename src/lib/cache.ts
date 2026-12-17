@@ -1,38 +1,22 @@
-import { safeGet, safeSet, safeRemove } from "@/lib/storage";
+import { offlineStore, readSync, writeSync } from "@/lib/offline-store";
 /**
  * Stale-while-revalidate cache for campus data.
  * - Renders instantly from memory/localStorage cache.
  * - Refreshes from Supabase in the background when online.
  * - Serves the last-known cache when offline (no network call).
  * - Falls back to code seeds when both cache and network are empty.
+ *
+ * Storage is two-tier (see `offline-store`): small values stay in localStorage
+ * so they can be read during the first render, large ones move to IndexedDB.
+ * The API here is unchanged.
  */
 
 type Listener<T> = (value: T) => void;
 
-const memory = new Map<string, unknown>();
 const listeners = new Map<string, Set<Listener<unknown>>>();
 
-function readDisk<T>(key: string): T | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = safeGet(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeDisk<T>(key: string, value: T): void {
-  if (typeof window === "undefined") return;
-  try {
-    safeSet(key, JSON.stringify(value));
-  } catch {
-    /* storage full or blocked */
-  }
-}
-
 export interface SWROptions<T> {
-  /** localStorage key for the cached snapshot. */
+  /** Storage key for the cached snapshot. */
   key: string;
   /** window event dispatched after a change (legacy components listen to these). */
   event?: string;
@@ -57,6 +41,8 @@ export interface Resource<T> {
   set(value: T): void;
   /** Clear memory + disk (used in tests). */
   reset(): void;
+  /** Epoch milliseconds of the last successful write, or 0 when never synced. */
+  lastSynced(): number;
 }
 
 export function createResource<T>(options: SWROptions<T>): Resource<T> {
@@ -65,11 +51,13 @@ export function createResource<T>(options: SWROptions<T>): Resource<T> {
   const applyPrune = (value: T): T => (prune ? prune(value) : value);
 
   function get(): T {
-    if (memory.has(key)) return applyPrune(memory.get(key) as T);
-    const cached = readDisk<T>(key);
-    const value = applyPrune(cached ?? seed());
-    memory.set(key, value);
-    return value;
+    const stored = readSync<T>(key);
+    if (stored) return applyPrune(stored.value);
+    return applyPrune(seed());
+  }
+
+  function lastSynced(): number {
+    return readSync<T>(key)?.at ?? 0;
   }
 
   function notify(value: T): void {
@@ -81,8 +69,7 @@ export function createResource<T>(options: SWROptions<T>): Resource<T> {
 
   function set(value: T): void {
     const next = applyPrune(value);
-    memory.set(key, next);
-    writeDisk(key, next);
+    writeSync(key, next);
     notify(next);
   }
 
@@ -97,13 +84,16 @@ export function createResource<T>(options: SWROptions<T>): Resource<T> {
   }
 
   async function refresh(): Promise<void> {
-    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    // `navigator.onLine` is only a cheap short-circuit, not the test. It
+    // reports `true` on a captive portal or a Wi-Fi network with no backhaul,
+    // so it must never be the thing that decides data is fresh; a real request
+    // is, and a failed one is caught below and leaves the cache alone.
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
     try {
       const next = await fetcher();
       if (next != null) {
         const pruned = applyPrune(next);
-        memory.set(key, pruned);
-        writeDisk(key, pruned);
+        writeSync(key, pruned);
         notify(pruned);
       }
     } catch {
@@ -112,9 +102,8 @@ export function createResource<T>(options: SWROptions<T>): Resource<T> {
   }
 
   function reset(): void {
-    memory.delete(key);
-    if (typeof window !== "undefined") safeRemove(key);
+    void offlineStore.remove(key);
   }
 
-  return { get, subscribe, refresh, set, reset };
+  return { get, subscribe, refresh, set, reset, lastSynced };
 }

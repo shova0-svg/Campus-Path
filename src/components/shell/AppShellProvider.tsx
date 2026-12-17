@@ -7,6 +7,9 @@ import { useAuth } from "@/hooks/use-auth";
 import { useAdminRole } from "@/hooks/use-admin-role";
 import { useCrRole } from "@/hooks/use-cr-role";
 import { openFeedback } from "@/lib/feedback";
+import { offlineStore } from "@/lib/offline-store";
+import { startOfflineSync } from "@/lib/offline-sync";
+import { startOutboxFlushing } from "@/lib/outbox-sender";
 import { OPEN_ADMIN_EVENT, OPEN_AI_EVENT } from "@/lib/shell-events";
 
 function activeTabFor(pathname: string): BottomTabId {
@@ -33,6 +36,29 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
   // Role data comes from local caches; keep the first render identical to SSR.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+
+  // Everything a student needs is downloaded while there is a connection, so
+  // the app is already usable when it drops. The IndexedDB tier has to be
+  // warmed before the prefetch writes to it.
+  useEffect(() => {
+    let stopSync: (() => void) | null = null;
+    let stopOutbox: (() => void) | null = null;
+    let cancelled = false;
+
+    void offlineStore.hydrate().then(() => {
+      if (cancelled) return;
+      stopSync = startOfflineSync(() => user?.id ?? null);
+      stopOutbox = startOutboxFlushing();
+    });
+
+    return () => {
+      cancelled = true;
+      stopSync?.();
+      stopOutbox?.();
+    };
+    // Re-running on a new user id is what makes a second person on the same
+    // phone prefetch their own data rather than the previous one's.
+  }, [user?.id]);
 
   const value = useMemo<ShellContextValue>(
     () => ({ activeTab: activeTabFor(pathname) }),

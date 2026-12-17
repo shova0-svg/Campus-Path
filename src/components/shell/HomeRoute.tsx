@@ -77,6 +77,9 @@ import { useAdminRole } from "@/hooks/use-admin-role";
 import { useNotices } from "@/hooks/use-notices";
 import { useClassUpdates } from "@/hooks/use-class-updates";
 import { useNow } from "@/hooks/use-now";
+import { useConnectivity } from "@/hooks/use-connectivity";
+import { getSyncStatus, subscribeSyncStatus, syncNow } from "@/lib/offline-sync";
+import { subscribeOutbox } from "@/lib/outbox";
 import { summarizeForBanner } from "@/lib/class-updates";
 import {
   adminsResource,
@@ -152,6 +155,8 @@ export function HomeRoute() {
   const [allRooms, setAllRooms] = useState<ReturnType<typeof roomsResource.get>>([]);
   const [lastSynced, setLastSynced] = useState(() => new Date(0));
   const [mounted, setMounted] = useState(false);
+  const [syncStatus, setSyncStatus] = useState(() => getSyncStatus());
+  useEffect(() => subscribeSyncStatus(setSyncStatus), []);
   const navigate = useNavigate();
   const { user, signOut, loading: authLoading } = useAuth();
   const adminEmail = user?.email ?? null;
@@ -617,7 +622,33 @@ export function HomeRoute() {
     return { bn: "শুভ সন্ধ্যা", en: "Good evening" };
   }, [mounted, now]);
 
-  const offline = mounted && typeof navigator !== "undefined" && !navigator.onLine;
+  const { online } = useConnectivity();
+  const [queued, setQueued] = useState(0);
+  useEffect(() => subscribeOutbox((entries) => setQueued(entries.length)), []);
+
+  // A verified probe, not navigator.onLine: the latter reports true on a
+  // captive portal and on a Wi-Fi network with no backhaul, so a screen that
+  // trusted it would claim to be online while nothing loaded.
+  const offline = mounted && !online;
+
+  const syncLabel = useMemo(() => {
+    if (offline) {
+      return lastSynced.getTime() > 0
+        ? `অফলাইন — সর্বশেষ সিঙ্ক ${lastSynced.toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          })} / Offline — last synced`
+        : "অফলাইন / Offline";
+    }
+    if (syncStatus.state === "syncing") return "সিঙ্ক হচ্ছে… / Syncing…";
+    if (syncStatus.state === "ready") {
+      return `অফলাইনে প্রস্তুত ✓ ${lastSynced.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      })} / Offline ready ✓`;
+    }
+    return "সিঙ্ক করুন / Sync now";
+  }, [offline, lastSynced, syncStatus.state]);
 
   // How many notices are new. The count is only shown once the list has
   // loaded, so a tile never shows a made-up number.
@@ -667,7 +698,7 @@ export function HomeRoute() {
           </p>
           <ul className="mt-8 space-y-3 text-sm text-foreground">
             {[
-              [WifiOff, "Works offline, no GPS needed"],
+              [WifiOff, "Works offline after one online visit"],
               [QrCode, "QR checkpoints find where you stand"],
               [LocateFixed, "Rooms verified by the campus admin"],
             ].map(([Icon, text]) => {
@@ -728,35 +759,47 @@ export function HomeRoute() {
               )}
 
               {/* The sync dot. It is a button, so tapping it says when the
-                  data was last synced. */}
+                  data was last synced, and while online it triggers a sync. */}
               <button
                 type="button"
-                onClick={() =>
-                  toast(
-                    offline
-                      ? "অফলাইন — শেষ ক্যাশ দেখানো হচ্ছে / Offline — showing the last cache"
-                      : `সিঙ্ক হয়েছে ${lastSynced.toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })} / Synced`,
-                  )
-                }
-                aria-label={
-                  offline
-                    ? "Offline, showing the last cache"
-                    : mounted
-                      ? `Synced ${lastSynced.toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}`
-                      : "Syncing"
-                }
-                className="grid size-9 shrink-0 place-items-center rounded-full border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                onClick={() => {
+                  if (offline) {
+                    toast(syncLabel, {
+                      description:
+                        queued > 0
+                          ? `${queued}টি পরিবর্তন পাঠানোর অপেক্ষায় / ${queued} change(s) waiting to send`
+                          : "Showing the data already on this device · এই ডিভাইসে থাকা ডেটা দেখানো হচ্ছে",
+                    });
+                    return;
+                  }
+                  void syncNow(user?.id ?? null).then((next) => {
+                    toast(
+                      next.state === "ready"
+                        ? `অফলাইনে প্রস্তুত ✓ / Offline ready ✓`
+                        : "সিঙ্ক সম্পন্ন হয়নি / Sync did not complete",
+                      {
+                        description: `${next.done}/${next.total} steps · ${new Date(
+                          next.at,
+                        ).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+                      },
+                    );
+                  });
+                }}
+                aria-label={syncLabel}
+                className="relative grid size-9 shrink-0 place-items-center rounded-full border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 {offline ? (
                   <WifiOff className="size-4 text-destructive" />
                 ) : (
                   <CheckCircle2 className="size-4 text-emerald" />
+                )}
+                {queued > 0 && (
+                  <span
+                    className="absolute -right-1 -top-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground"
+                    aria-label={`${queued} queued changes`}
+                  >
+                    {queued}
+                  </span>
                 )}
               </button>
             </header>

@@ -10,6 +10,7 @@ import { SkipToContent } from "@/components/brand/SkipToContent";
 import { GoogleLogo } from "@/components/sohoj/GoogleLogo";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useConnectivity } from "@/hooks/use-connectivity";
 import { usePreferences } from "@/hooks/use-preferences";
 import { landingCopy, type LandingLanguage } from "@/lib/landing-copy";
 import { cn } from "@/lib/utils";
@@ -115,6 +116,11 @@ function AuthPage() {
     const { signInWithGoogle: google } = await import("@/lib/supabase-auth");
     await google();
   }
+
+  // Signing in is the one thing that can never work offline: it is a request to
+  // the server to create a session. Saying so is better than a button that
+  // appears to do nothing.
+  const { online } = useConnectivity();
 
   const heading =
     mode === "signup" ? "Create account" : mode === "forgot" ? "Reset password" : "Welcome back";
@@ -279,6 +285,7 @@ function AuthPage() {
                         type="button"
                         className={googleButton}
                         onClick={() => void signInWithGoogle()}
+                        disabled={!online}
                       >
                         <GoogleLogo /> Continue with Google
                       </button>
@@ -287,6 +294,22 @@ function AuthPage() {
                         <span className="h-px flex-1 bg-border" />
                       </div>
                     </div>
+                  )}
+
+                  {!online && (
+                    <p
+                      role="status"
+                      className="rounded-2xl border border-border bg-muted px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground"
+                    >
+                      <strong className="font-semibold text-foreground">
+                        Internet needed to sign in the first time.
+                      </strong>{" "}
+                      Once you are signed in, Campus Path opens and works without it.
+                      <span className="mt-1 block font-bangla">
+                        প্রথমবার সাইন ইন করতে ইন্টারনেট লাগবে। একবার সাইন ইন করলে এরপর ইন্টারনেট ছাড়াই
+                        ব্যবহার করতে পারবেন।
+                      </span>
+                    </p>
                   )}
 
                   <form onSubmit={submit} className="space-y-3.5">

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { RealCampusMap } from "./RealCampusMap";
-import { ExternalLink, Layers, Map as MapIcon, Satellite } from "lucide-react";
+import { ExternalLink, Layers, Map as MapIcon, Satellite, WifiOff } from "lucide-react";
 import { MAP_FEATURE_META, type CampusMapData, type StartPointId } from "@/lib/campus-data";
 import { RPI_GOOGLE_MAPS_URL, RPI_SATELLITE_EMBED } from "@/lib/campus-map";
+import { useConnectivity } from "@/hooks/use-connectivity";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -26,8 +27,15 @@ export function CampusMap({
   onSelectBuilding,
   title,
 }: Props) {
-  const [view, setView] = useState<"live" | "real" | "satellite">(map ? "real" : "real");
+  const [view, setView] = useState<"live" | "real" | "satellite">("real");
   const [labelsOn, setLabelsOn] = useState(true);
+  const { online } = useConnectivity();
+
+  // Google Map and Satellite are third-party iframes: they cannot be cached and
+  // will never load without a connection. Offline they are replaced by the
+  // campus plan, which is drawn from the app's own data and always works.
+  const view3 = online ? view : "real";
+  const needsInternet = !online && (view === "live" || view === "satellite");
 
   return (
     <figure className="overflow-hidden rounded-3xl border border-border bg-card shadow-[var(--shadow-card)]">
@@ -65,11 +73,20 @@ export function CampusMap({
             </button>
           ))}
         </div>
+        {needsInternet && (
+          <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-muted px-3 py-2 text-[11px] font-medium text-muted-foreground">
+            <WifiOff className="size-3.5 shrink-0 text-destructive" />
+            <span>
+              {view === "live" ? "Google Map" : "Satellite"} needs internet — showing the campus
+              plan instead · ইন্টারনেট লাগবে, ক্যাম্পাস প্ল্যান দেখানো হচ্ছে
+            </span>
+          </p>
+        )}
       </figcaption>
 
-      {view === "real" ? (
+      {view3 === "real" ? (
         <RealCampusMap {...(onSelectBuilding ? { onSelectBuilding } : {})} />
-      ) : view === "live" && map ? (
+      ) : view3 === "live" && map ? (
         <div className="px-3 pb-3">
           <div className="relative overflow-hidden rounded-2xl border border-border">
             <iframe

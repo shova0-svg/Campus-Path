@@ -82,7 +82,12 @@ const EN: LandingCopy = {
       "Your class routine, the next room you need, and the time to leave — in one place, in Bangla and English.",
     primaryCta: "Continue with Google",
     secondaryCta: "See the app",
-    trust: ["Works offline", "Installs like an app", "Bangla + English", "Free for students"],
+    trust: [
+      "Works offline after one online visit",
+      "Installs like an app",
+      "Bangla + English",
+      "Free for students",
+    ],
   },
   problems: {
     title: "The everyday problems",
@@ -129,7 +134,7 @@ const EN: LandingCopy = {
       {
         id: "offline",
         title: "Works offline & installs like an app",
-        body: "Your routine and the last known map stay on your device when the network drops. Add it to your home screen to open it like an app.",
+        body: "Open it once with internet and it downloads what your class needs. After that your routine, the campus map, teachers, notices and class updates all work with the network off. Add it to your home screen to open it like an app.",
       },
       {
         id: "ai",
@@ -180,7 +185,7 @@ const EN: LandingCopy = {
         id: "offline",
         question: "Does it work without internet?",
         answer:
-          "Yes. Your routine and the last map you opened are saved on your device, so they keep working when the network drops. Some things — like a purchase request — need a connection.",
+          "Yes, once you have opened it with internet. It then downloads your routine, the campus map, teachers, notices and class updates, and keeps them on your phone. With the network off you can read all of that, find routes and scan QR codes. Signing in, Campus AI, the Google Map tab, and anything that writes — posting, buying, editing — need a connection.",
       },
       {
         id: "install",
@@ -242,7 +247,12 @@ const BN: LandingCopy = {
     support: "ক্লাস রুটিন, পরের রুম, আর কখন বের হবেন — সব এক জায়গায়, বাংলা ও ইংরেজিতে।",
     primaryCta: "Google দিয়ে শুরু করুন",
     secondaryCta: "অ্যাপটি দেখুন",
-    trust: ["অফলাইনে কাজ করে", "অ্যাপের মতো ইনস্টল হয়", "বাংলা + ইংরেজি", "শিক্ষার্থীদের জন্য ফ্রি"],
+    trust: [
+      "একবার অনলাইনে খুললে অফলাইনে কাজ করে",
+      "অ্যাপের মতো ইনস্টল হয়",
+      "বাংলা + ইংরেজি",
+      "শিক্ষার্থীদের জন্য ফ্রি",
+    ],
   },
   problems: {
     title: "প্রতিদিনের সমস্যা",
@@ -289,7 +299,7 @@ const BN: LandingCopy = {
       {
         id: "offline",
         title: "অফলাইন ও ইনস্টল",
-        body: "নেটওয়ার্ক চলে গেলেও আপনার রুটিন আর শেষবার দেখা ম্যাপ ডিভাইসে থাকে। হোম স্ক্রিনে যোগ করলে অ্যাপের মতো খুলবে।",
+        body: "একবার ইন্টারনেট চালু করে খুললে অ্যাপ আপনার ক্লাসের সব তথ্য ডাউনলোড করে নেয়। এরপর নেটওয়ার্ক ছাড়াই রুটিন, ক্যাম্পাস ম্যাপ, শিক্ষক, নোটিশ ও ক্লাস আপডেট কাজ করে। হোম স্ক্রিনে যোগ করলে অ্যাপের মতো খুলবে।",
       },
       {
         id: "ai",
@@ -340,7 +350,7 @@ const BN: LandingCopy = {
         id: "offline",
         question: "ইন্টারনেট ছাড়া কি কাজ করে?",
         answer:
-          "হ্যাঁ। আপনার রুটিন আর শেষবার খোলা ম্যাপ ডিভাইসে সংরক্ষিত থাকে, তাই নেটওয়ার্ক না থাকলেও কাজ করে। কিছু কাজ — যেমন কেনার অনুরোধ পাঠানো — ইন্টারনেট লাগে।",
+          "হ্যাঁ — একবার ইন্টারনেট চালু করে খুললে। এরপর অ্যাপ আপনার রুটিন, ক্যাম্পাস ম্যাপ, শিক্ষক, নোটিশ ও ক্লাস আপডেট ফোনে সংরক্ষণ করে রাখে। ইন্টারনেট ছাড়া এসব দেখা, রাস্তা খোঁজা ও QR স্ক্যান করা যায়। সাইন ইন, ক্যাম্পাস এআই, Google Map ট্যাব এবং যেকোনো পোস্ট, কেনা বা এডিট করার কাজে ইন্টারনেট লাগে।",
       },
       {
         id: "install",

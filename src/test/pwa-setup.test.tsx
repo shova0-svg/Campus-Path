@@ -175,20 +175,20 @@ describe("the service worker cache write is awaited", () => {
     // browser tears the worker down, which silently loses the entry. The
     // assets then never become available offline, and the installed app opens
     // on a blank screen with no network to fall back on.
-    expect(swSource).toContain("event.waitUntil(cacheWrite(res))");
-    expect(swSource).not.toMatch(/void caches\.open\(CACHE\)\.then\(\(c\) => c\.put\(/);
+    expect(swSource).toContain("event.waitUntil(write)");
+    expect(swSource).not.toMatch(/void caches\.open\([^)]*\)\.then\(\(c\) => c\.put\(/);
   });
 
   it("caches the assets the app loads", () => {
     // The static-asset branch has to cache what it fetches, or the offline
     // shell has no JavaScript to boot with.
-    expect(swSource).toMatch(/caches\.match\(request\)\.then\(/);
     expect(swSource).toContain("cache.put(request, copy)");
   });
 
-  it("keeps the cached shell as the offline fallback", () => {
-    // The app is a single-page app, so any cached shell boots the router.
-    expect(swSource).toContain('caches.match("/")');
+  it("keeps a cached shell as the offline fallback", () => {
+    // The app is a single-page app, so one cached shell boots the router for
+    // any route.
+    expect(swSource).toContain("cache.match(SHELL_KEY)");
   });
 });
 
