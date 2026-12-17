@@ -1190,6 +1190,28 @@ export function floorLabel(floor: number): string {
   return `${ordinal(floor)} Floor`;
 }
 
+/**
+ * Finds a building by either form of its id.
+ *
+ * The campus data and the room list use the bare id ("computer"), while a QR
+ * code and the database keep the institute-prefixed id ("rpi-computer"). Both
+ * forms are matched, so a scanned code finds its building whichever list it
+ * is looked up in.
+ */
+export function findBuilding(buildings: Building[], id: string): Building | undefined {
+  const bare = bareBuildingId(id);
+  return (
+    buildings.find((b) => b.id === id) ??
+    buildings.find((b) => b.id === bare) ??
+    buildings.find((b) => bareBuildingId(b.id) === bare)
+  );
+}
+
+/** The bare id of a building, e.g. "rpi-computer" becomes "computer". */
+export function bareBuildingId(id: string): string {
+  return id.replace(/^[a-z0-9]+-/i, "");
+}
+
 export function ordinal(n: number): string {
   const s = ["th", "st", "nd", "rd"];
   const v = n % 100;
