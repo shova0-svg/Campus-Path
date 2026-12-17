@@ -10,7 +10,6 @@ import {
   Compass,
   Download,
   MapPinned,
-  QrCode,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
@@ -21,6 +20,7 @@ import {
 import { Logo } from "@/components/brand/Logo";
 import { SkipToContent } from "@/components/brand/SkipToContent";
 import { GoogleLogo } from "@/components/sohoj/GoogleLogo";
+import { CampusPathHero } from "@/components/stageshow/CampusPathHero";
 import { Button } from "@/components/ui/button";
 import { useInstallPrompt } from "@/hooks/use-install-prompt";
 import { landingCopy, type LandingLanguage } from "@/lib/landing-copy";
@@ -202,7 +202,25 @@ export function LandingPage({ language = "en" }: { language?: LandingLanguage })
             </ul>
           </div>
 
-          <HeroMockup />
+          {/* The product, not a picture of one: the real app, drawn by the
+              stageshow kit, running the one thing it is for.
+
+              The wrapper carries a definite width. The stage measures the box
+              it is given and scales itself into it, so a box that shrinks to
+              fit its contents would measure as zero and the stage would never
+              appear.
+
+              `compactBelow` is the column width under which the stage draws
+              the narrow design — the phone alone, at full size — instead of
+              scaling the wide design down. The wide design's smallest type is
+              9px at its own 560px, so below 500px of column it would land
+              under 8px on screen and stop being readable; the narrow design
+              is a redesign at the column's own width, not a squeeze. The
+              page's `lg` column is 532px at 1280 and 410px at 1024, so the
+              journey card is a wide-screen object. */}
+          <div className="mx-auto w-full max-w-[560px] lg:mx-0 lg:justify-self-end">
+            <CampusPathHero compactBelow={500} />
+          </div>
         </section>
 
         {/* ---------- problem strip ---------- */}
@@ -484,72 +502,6 @@ export function LandingPage({ language = "en" }: { language?: LandingLanguage })
             <span className="font-bangla">{copy.hero.headlineBangla}</span>
           </div>
         </footer>
-      </div>
-    </div>
-  );
-}
-
-/**
- * The hero mockup. Inline HTML/CSS/SVG on purpose — an image here would be
- * the LCP element and would need a request plus explicit dimensions.
- */
-function HeroMockup() {
-  return (
-    <div className="relative mx-auto w-full max-w-lg">
-      <div
-        aria-hidden="true"
-        className="absolute -inset-4 rounded-[2.5rem] bg-gradient-to-br from-[#9FD8E6]/10 to-[#C9962F]/10 blur-2xl"
-      />
-      <div className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-[#0B1F3A] shadow-2xl shadow-black/40">
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <Logo variant="icon" size={32} decorative />
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9FD8E6]">
-                Rajshahi Polytechnic
-              </p>
-              <p className="text-sm font-semibold">Next Class Journey</p>
-            </div>
-          </div>
-          <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold text-emerald-300">
-            ROUTE READY
-          </span>
-        </div>
-
-        <div className="space-y-3 p-5">
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-white/50">Up next</p>
-            <p className="mt-2 text-base font-semibold">Physics-I · Room 2302</p>
-            <p className="mt-1 text-xs text-white/60">SYED MAHMUDUN NABI KHONDKER</p>
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[#9FD8E6]">
-              <span className="rounded-full bg-white/10 px-2 py-1">Walk 6 min</span>
-              <span className="rounded-full bg-white/10 px-2 py-1">Leave 09:24</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              [QrCode, "Scan QR"],
-              [BookOpen, "Routine"],
-              [BellRing, "Reminders"],
-            ].map(([Icon, label]) => {
-              const I = Icon as typeof QrCode;
-              return (
-                <div
-                  key={label as string}
-                  className="flex flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-white/5 p-3 text-center"
-                >
-                  <I className="size-4 text-[#F0CC76]" />
-                  <span className="text-[10px] font-medium text-white/70">{label as string}</span>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-2 rounded-2xl bg-[#C9962F]/10 p-3 text-xs text-[#F6D98A]">
-            <ShieldCheck className="size-4 shrink-0" /> Verified by campus admin · works offline
-          </div>
-        </div>
       </div>
     </div>
   );

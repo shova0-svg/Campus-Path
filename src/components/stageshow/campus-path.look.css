@@ -1,0 +1,96 @@
+/* Campus Path as the stageshow kit sees it.
+
+   The app's own tokens (docs/design/DESIGN.md §3.2, the dark set) mapped onto
+   the kit's `--ss-*` tokens, so a stage drawn with the kit reads as this
+   product and not as a generic dark dashboard.
+
+   The landing page is a dark navy canvas, so every stage that sits on it uses
+   the dark theme. On dark, depth comes from a step in the surface, not from a
+   shadow: the window is a step lighter than the page, its chrome a step
+   lighter again, and a hairline on top instead of a glow. */
+
+/* The Stage's className lands on its .ss-fit wrapper, so the look is scoped
+   from there down to the stage it holds. */
+
+.ss-fit.cp-look .ss-stage {
+  /* Surfaces: the canvas is the page, the surface the window, the raised
+     surface the card that sits on the window */
+  --ss-canvas: #081628;
+  --ss-surface: #11294a;
+  --ss-chrome: #16325a;
+  --ss-raised: #1b3b66;
+
+  /* Placeholder ink, lightest to darkest */
+  --ss-ink-1: rgba(159, 216, 230, 0.09);
+  --ss-ink-2: rgba(159, 216, 230, 0.13);
+  --ss-ink-3: rgba(159, 216, 230, 0.17);
+  --ss-ink-4: rgba(159, 216, 230, 0.24);
+  --ss-ink-5: rgba(159, 216, 230, 0.34);
+  --ss-fill: #1d3f6c;
+
+  /* Lines and real text */
+  --ss-line: rgba(159, 216, 230, 0.18);
+  --ss-line-faint: rgba(159, 216, 230, 0.11);
+  --ss-text: #b4c4d8;
+  --ss-text-strong: #f1f5fa;
+  --ss-text-faint: #7e93ae;
+  --ss-icon: #9fd8e6;
+  --ss-icon-faint: #4e77ae;
+
+  /* One accent, spent on the thing being acted on: the gold CTA */
+  --ss-accent: #f6d98a;
+  --ss-accent-2: #9fd8e6;
+  --ss-accent-soft: rgba(246, 217, 138, 0.16);
+  --ss-accent-text: #f6d98a;
+
+  /* Status: semantic only */
+  --ss-success: #6fd3a8;
+  --ss-success-soft: rgba(111, 211, 168, 0.16);
+  --ss-success-text: #6fd3a8;
+  --ss-danger: #f09a90;
+  --ss-danger-soft: rgba(240, 154, 144, 0.16);
+  --ss-danger-text: #f09a90;
+  --ss-warning: #f0c173;
+  --ss-warning-soft: rgba(240, 193, 115, 0.18);
+  --ss-warning-text: #f0c173;
+
+  --ss-well: #050f1d;
+
+  /* Depth: a lighter surface, a hairline, and a long soft fall */
+  --ss-shadow-window:
+    inset 0 1px 0 rgba(159, 216, 230, 0.12), 0 0 0 1px rgba(159, 216, 230, 0.14),
+    0 18px 40px -18px rgba(0, 0, 0, 0.7);
+  --ss-shadow-hero:
+    inset 0 1px 0 rgba(159, 216, 230, 0.14), 0 0 0 1px rgba(159, 216, 230, 0.16),
+    0 34px 70px -20px rgba(0, 0, 0, 0.8);
+  --ss-shadow-satellite:
+    0 0 0 1px rgba(159, 216, 230, 0.18), 0 20px 44px -12px rgba(0, 0, 0, 0.75),
+    0 6px 14px -6px rgba(0, 0, 0, 0.5);
+  --ss-shadow-ground:
+    0 0 0 1px rgba(159, 216, 230, 0.14), 0 28px 56px -28px rgba(0, 0, 0, 0.8);
+  --ss-shadow-float:
+    0 0 0 1px rgba(159, 216, 230, 0.16), 0 16px 36px -12px rgba(0, 0, 0, 0.7);
+  --ss-shadow-card: 0 0 0 1px rgba(159, 216, 230, 0.1);
+  --ss-shadow-lift:
+    0 0 0 1px rgba(159, 216, 230, 0.18), 0 16px 32px -10px rgba(0, 0, 0, 0.7);
+
+  /* Type: Inter, then Noto Sans Bengali for Bangla */
+  --ss-font: "Inter", "Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif;
+
+  /* The app's own type stack, for the content drawn inside the phone */
+  --cp-font: "Inter", "Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif;
+
+  /* Shape: the app's radius scale */
+  --ss-radius-sm: 6px;
+  --ss-radius-md: 10px;
+  --ss-radius-lg: 14px;
+  --ss-radius-window: 18px;
+  --ss-radius-pill: 999px;
+
+  /* Density */
+  --ss-control: 44px;
+  --ss-row: 40px;
+
+  overflow: hidden;
+  background: var(--ss-canvas);
+}
