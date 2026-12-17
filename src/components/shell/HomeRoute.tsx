@@ -47,6 +47,11 @@ const PlacesSheetBody = lazy(() =>
     default: m.PlacesSheetBody,
   })),
 );
+const BuildingSheetBody = lazy(() =>
+  import("@/components/shell/sheets/BuildingSheetBody").then((m) => ({
+    default: m.BuildingSheetBody,
+  })),
+);
 const MapSheetBody = lazy(() =>
   import("@/components/shell/sheets/MapSheetBody").then((m) => ({
     default: m.MapSheetBody,
@@ -117,7 +122,7 @@ import { HomeAlertStrip } from "@/components/shell/HomeAlertStrip";
 import { HomeStatusCard } from "@/components/shell/HomeStatusCard";
 import { todayClassCount } from "@/lib/home-today";
 import { HomeTiles } from "@/components/shell/HomeTiles";
-import { isPanelId, type PanelId } from "@/lib/home-panels";
+import { isBuildingId, isPanelId, isRoomCode, isStartId, type PanelId } from "@/lib/home-panels";
 import {
   deleteTeacher,
   teacherForSave,
@@ -164,8 +169,16 @@ export function HomeRoute() {
 
   // The sheet that is open lives in the URL, so the phone Back button closes
   // it and a panel can be shared or reloaded.
-  const search = useSearch({ strict: false }) as { panel?: string };
+  const search = useSearch({ strict: false }) as {
+    panel?: string;
+    building?: string;
+    room?: string;
+    start?: string;
+  };
   const panelParam = isPanelId(search.panel) ? search.panel : null;
+  const buildingParam = isBuildingId(search.building) ? search.building : null;
+  const roomParam = isRoomCode(search.room) ? search.room : null;
+  const startParam = isStartId(search.start) ? search.start : null;
   const [openPanel, setOpenPanel] = useState<PanelId | null>(null);
 
   // Keep the URL and the open sheet in step, in both directions.
@@ -212,8 +225,6 @@ export function HomeRoute() {
   const { updates: classUpdates, unreadCount } = useClassUpdates(studentProfile);
   const updateBanner = summarizeForBanner(classUpdates);
 
-  const [qrBuilding, setQrBuilding] = useState<QrTarget | null>(null);
-
   // Entry gate: login first, then class profile, then the app.
   useEffect(() => {
     if (authLoading) return;
@@ -230,6 +241,48 @@ export function HomeRoute() {
     setFormInstituteId(saved.instituteId);
   }, [authLoading, user, navigate]);
 
+  /**
+   * Opens the building sheet for a scanned QR code.
+   *
+   * The building and the room live in the URL, so the sheet closes with the
+   * phone Back button and a link to it can be shared or reloaded.
+   */
+  const openBuildingSheet = useCallback(
+    (buildingId: string, roomCode?: string | null) => {
+      void navigate({
+        to: "/",
+        search: (prev) => {
+          const next = { ...prev, panel: "building" as const, building: buildingId };
+          if (roomCode) next.room = roomCode;
+          else delete next.room;
+          return next;
+        },
+      });
+    },
+    [navigate],
+  );
+
+  /**
+   * Opens the route sheet with a destination already chosen.
+   *
+   * A building QR gives the destination; a checkpoint QR also gives the
+   * start, so the student only has to confirm the walk.
+   */
+  const openRouteSheet = useCallback(
+    (buildingId: string, checkpointId?: string | null) => {
+      void navigate({
+        to: "/",
+        search: (prev) => {
+          const next = { ...prev, panel: "route" as const, building: buildingId };
+          if (checkpointId) next.start = checkpointId;
+          else delete next.start;
+          return next;
+        },
+      });
+    },
+    [navigate],
+  );
+
   useEffect(() => {
     // Shared QR links: /?qr=SOHOJ1|rpi|academic|building. A QR scan can land
     // here before sign-in, so this runs for every visitor.
@@ -238,13 +291,14 @@ export function HomeRoute() {
       if (target && INSTITUTES.some((i) => i.id === target.instituteId)) {
         setInstituteId(target.instituteId);
         setFormInstituteId(target.instituteId);
-        setQrBuilding(target);
+        // A shared link opens the same building sheet a scan does.
+        openBuildingSheet(target.buildingId, target.kind === "room" ? target.room : null);
         logEvent("qr_scan", { kind: "link" });
       }
     } catch {
       /* ignore bad link */
     }
-  }, []);
+  }, [openBuildingSheet]);
 
   useEffect(() => {
     // Background revalidation from Supabase; offline serves the local cache.
@@ -340,7 +394,6 @@ export function HomeRoute() {
   function changeInstitute(id: string) {
     setInstituteId(id);
     setSelectedId(null);
-    setQrBuilding(null);
     setStartBuildingId(null);
   }
 
@@ -483,30 +536,28 @@ export function HomeRoute() {
 
   const handleQrDetected = useCallback(
     (target: QrTarget) => {
+      // A code from another institute is not this student's data, so it is
+      // refused rather than shown.
+      if (!INSTITUTES.some((i) => i.id === target.instituteId)) {
+        toast.error("এই QR কোডটি অন্য প্রতিষ্ঠানের", {
+          description: "This QR code belongs to a different institute.",
+        });
+        return;
+      }
       setInstituteId(target.instituteId);
       setFormInstituteId(target.instituteId);
       setSelectedId(null);
       setStartBuildingId(target.buildingId);
       setStartId(target.buildingId === "academic" ? QR_START_POINT.id : "main-gate");
       logEvent("qr_scan", { kind: "scan" });
-      if (target.kind === "room" && target.room) {
-        const found = (store[target.instituteId] ?? []).find(
-          (l) => l.name === `Room ${target.room}`,
-        );
-        if (found) {
-          setSelectedId(found.id);
-          toast.success(`Room ${target.room} found`, {
-            description: "Class ও sir-er naam ni dekha jay",
-          });
-          return;
-        }
-      }
-      setQrBuilding(target);
+      // The building is opened through the URL, so the sheet closes with the
+      // phone Back button and can be shared or reloaded.
+      openBuildingSheet(target.buildingId, target.kind === "room" ? target.room : null);
       toast.success("Building found", {
         description: "এই ভবনের রুম, ক্লাস ও শিক্ষক দেখা যাচ্ছে",
       });
     },
-    [store],
+    [openBuildingSheet],
   );
 
   function openLocation(id: string) {
@@ -515,7 +566,6 @@ export function HomeRoute() {
       .find((l) => l.id === id);
     if (loc) logEvent("search", { room: loc.name });
     setSelectedId(id);
-    setQrBuilding(null);
   }
 
   // The greeting depends on the Dhaka time of day, so it is only rendered
@@ -753,14 +803,47 @@ export function HomeRoute() {
           title="জায়গা খুঁজুন / Places"
         >
           <PlacesSheetBody
-            institute={institute}
             buildings={buildings}
             locations={locations}
-            startId={startId}
-            startBuildingId={startBuildingId}
-            onChangeStart={changeStart}
             onScan={() => setQrOpen(true)}
-            onSelectLocation={openLocation}
+          />
+        </DetailSheet>
+
+        {/* The building a QR code points at: its rooms, what is happening in
+            them, and the teachers who teach there. */}
+        <DetailSheet
+          open={openPanel === "building"}
+          onOpenChange={(o) => !o && closeSheet()}
+          title="ভবনের তথ্য / Building details"
+          // The room list is a narrow list, so the default sheet width fits.
+        >
+          {buildingParam && (
+            <BuildingSheetBody
+              buildingId={buildingParam}
+              locations={locations}
+              buildings={buildings}
+              routines={instituteRoutines}
+              highlightRoomCode={roomParam}
+              onDirections={(id, room) => {
+                closeSheet();
+                openRouteSheet(id, room);
+              }}
+            />
+          )}
+        </DetailSheet>
+
+        {/* The walking route between two places. */}
+        <DetailSheet
+          open={openPanel === "route"}
+          onOpenChange={(o) => !o && closeSheet()}
+          title="পথ / Walking route"
+        >
+          <PlacesSheetBody
+            buildings={buildings}
+            locations={locations}
+            destinationBuildingId={buildingParam}
+            startFromCheckpointId={startParam}
+            onScan={() => setQrOpen(true)}
           />
         </DetailSheet>
 

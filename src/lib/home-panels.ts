@@ -7,7 +7,16 @@
  * ignored, so a stray or hostile value never reaches a sheet.
  */
 
-export const PANEL_IDS = ["journey", "live", "notices", "places", "map", "routine"] as const;
+export const PANEL_IDS = [
+  "journey",
+  "live",
+  "notices",
+  "places",
+  "map",
+  "routine",
+  "building",
+  "route",
+] as const;
 
 export type PanelId = (typeof PANEL_IDS)[number];
 
@@ -19,11 +28,56 @@ export function isPanelId(value: unknown): value is PanelId {
 }
 
 /**
+ * The building a building panel shows.
+ *
+ * The building id is a plain slug such as "academic", so only letters,
+ * digits and dashes are accepted. Anything else is dropped, so a hostile
+ * value never reaches a lookup.
+ */
+export function isBuildingId(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z0-9][a-z0-9-]*$/i.test(value);
+}
+
+/**
+ * The room a building panel highlights.
+ *
+ * A room code is a plain number such as "1302", so only digits and short
+ * dashes are accepted. Anything else is dropped, so a hostile value never
+ * reaches a lookup.
+ */
+export function isRoomCode(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9]{1,4}[a-z]?$/i.test(value);
+}
+
+/**
+ * The checkpoint a route starts from.
+ *
+ * A checkpoint id is a slug such as "rpi-academic", so only letters, digits
+ * and dashes are accepted.
+ */
+export function isStartId(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z0-9][a-z0-9-]*$/i.test(value);
+}
+
+/**
  * The search params the home route accepts.
  *
  * An unknown `panel` value is dropped rather than passed through.
  */
-export function validateHomeSearch(search: Record<string, unknown>): { panel?: PanelId } {
+export function validateHomeSearch(search: Record<string, unknown>): {
+  panel?: PanelId;
+  building?: string;
+  room?: string;
+  start?: string;
+} {
   const panel = search["panel"];
-  return isPanelId(panel) ? { panel } : {};
+  const building = search["building"];
+  const room = search["room"];
+  const start = search["start"];
+  const next: { panel?: PanelId; building?: string; room?: string; start?: string } = {};
+  if (isPanelId(panel)) next.panel = panel;
+  if (isBuildingId(building)) next.building = building;
+  if (isRoomCode(room)) next.room = room;
+  if (isStartId(start)) next.start = start;
+  return next;
 }

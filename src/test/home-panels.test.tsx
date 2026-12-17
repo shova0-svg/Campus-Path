@@ -27,7 +27,16 @@ import { summarizeForBanner, type ClassUpdate } from "@/lib/class-updates";
 
 describe("the ?panel= search param", () => {
   it("accepts the known panels", () => {
-    expect(PANEL_IDS).toEqual(["journey", "live", "notices", "places", "map", "routine"]);
+    expect(PANEL_IDS).toEqual([
+      "journey",
+      "live",
+      "notices",
+      "places",
+      "map",
+      "routine",
+      "building",
+      "route",
+    ]);
     for (const panel of PANEL_IDS) {
       expect(validateHomeSearch({ panel })).toEqual({ panel });
     }
@@ -47,6 +56,28 @@ describe("the ?panel= search param", () => {
 
   it("leaves the other search params alone", () => {
     expect(validateHomeSearch({ qr: "SOHOJ1|rpi|academic|building" })).toEqual({});
+  });
+
+  it("accepts the building a QR code points at", () => {
+    expect(validateHomeSearch({ panel: "building", building: "academic" })).toEqual({
+      panel: "building",
+      building: "academic",
+    });
+    expect(validateHomeSearch({ panel: "building", building: "academic", room: "1302" })).toEqual({
+      panel: "building",
+      building: "academic",
+      room: "1302",
+    });
+  });
+
+  it("drops a building or room that is not a plain id", () => {
+    expect(validateHomeSearch({ panel: "building", building: "../../etc/passwd" })).toEqual({
+      panel: "building",
+    });
+    expect(validateHomeSearch({ panel: "building", building: "academic", room: "a b" })).toEqual({
+      panel: "building",
+      building: "academic",
+    });
   });
 
   it("names only the known panels", () => {
