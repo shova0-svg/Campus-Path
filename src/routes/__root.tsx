@@ -27,7 +27,7 @@ import {
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { registerServiceWorker, reloadOnControllerChange } from "../lib/pwa";
+import { registerServiceWorker, reloadOnChunkError, reloadOnControllerChange } from "../lib/pwa";
 import { hideLovableBadge } from "../lib/hide-badge";
 
 // The app shell, the feedback dialog and the push-sound host are only used
@@ -191,6 +191,7 @@ function RootComponent() {
   useEffect(() => {
     registerServiceWorker();
     reloadOnControllerChange();
+    reloadOnChunkError();
     return hideLovableBadge();
   }, []);
 
