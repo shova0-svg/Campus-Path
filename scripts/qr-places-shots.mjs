@@ -25,6 +25,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = process.env.BASE_URL ?? "http://localhost:4180";
 const EMAIL = process.env.AUDIT_EMAIL ?? "zz-test-account-owner@example.test";
 const PASSWORD = process.env.AUDIT_PASSWORD ?? "";
+const BYPASS = process.env.VERCEL_BYPASS ?? null;
 const OUT = process.env.QR_PLACES_OUT ?? join("ui-review/qr-places");
 
 if (!PASSWORD) {
@@ -239,6 +240,11 @@ for (const vp of VIEWPORTS) {
       viewport: { width: vp.width, height: vp.height },
       colorScheme: theme,
       deviceScaleFactor: 1,
+      // Vercel Deployment Protection puts an SSO gate in front of preview
+      // deployments. The bypass secret lets the journey reach the real app
+      // instead of the Vercel login page. It is read from the environment and
+      // is never printed.
+      extraHTTPHeaders: BYPASS ? { "x-vercel-protection-bypass": BYPASS } : {},
     });
     // The theme is written before the first page loads, so the app boots in
     // the right theme and no reload is needed afterwards — a reload would drop
