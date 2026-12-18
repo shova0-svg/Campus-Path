@@ -622,6 +622,18 @@ export function HomeRoute() {
     return { bn: "শুভ সন্ধ্যা", en: "Good evening" };
   }, [mounted, now]);
 
+  // Today's date, in Dhaka. Only the desktop header shows it — the phone
+  // header has no room for it and stays as it was.
+  const todayLabel = useMemo(() => {
+    if (!mounted) return null;
+    return new Intl.DateTimeFormat("bn-BD", {
+      timeZone: "Asia/Dhaka",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    }).format(now);
+  }, [mounted, now]);
+
   const { online } = useConnectivity();
   const [queued, setQueued] = useState(0);
   useEffect(() => subscribeOutbox((entries) => setQueued(entries.length)), []);
@@ -680,7 +692,7 @@ export function HomeRoute() {
       <div
         className={
           user
-            ? "min-h-screen md:px-6 lg:px-10 lg:py-8"
+            ? "min-h-screen md:px-6 lg:px-0 lg:py-0"
             : "bg-desk min-h-screen md:px-6 lg:flex lg:items-start lg:justify-center lg:gap-12 lg:px-10 lg:py-10"
         }
       >
@@ -716,28 +728,50 @@ export function HomeRoute() {
         </aside>
 
         {/* App frame. The shell owns the navigation, so the content column is
-            free to use the full container width instead of a phone shape. */}
-        <div className="w-full max-w-md bg-background pb-[env(safe-area-inset-bottom)] md:max-w-3xl md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-float)] lg:max-w-6xl lg:rounded-[2rem]">
+            free to use the full container width instead of a phone shape.
+
+            On a phone and a tablet the frame keeps its card shape: a rounded
+            panel on the page background, which is what a tablet has room for.
+            From a laptop up the shell already provides the page background and
+            the sidebar, so a second card inside it only adds a border, a
+            shadow and a strip of empty space below the fold — the frame is
+            dropped and the content sits directly in the shell's own container
+            (DESIGN.md §7.1: the column stops growing at 1280px, 1440px on a
+            wide screen). */}
+        <div className="w-full max-w-md bg-background pb-[env(safe-area-inset-bottom)] md:max-w-3xl md:rounded-3xl md:border md:border-border md:shadow-[var(--shadow-float)] lg:max-w-none lg:rounded-none lg:border-0 lg:bg-transparent lg:pb-0 lg:shadow-none">
           <Onboarding />
 
           {/* The shell's <main> already reserves the room the bottom tab bar
               needs on a phone, so this wrapper adds no padding of its own.
               Two stacked reserves pushed the last tile past the fold. */}
-          <div className="mx-auto w-full max-w-[1100px] px-4 pt-4 md:px-8 lg:px-10">
+          <div className="home-column">
             {/* Slim header: logo, greeting, institute pill, sync dot. */}
             <header className="flex items-center gap-3">
-              <Logo variant="icon" size={32} />
+              {/* The shell's sidebar already carries the brand mark from a
+                  laptop up, so the header does not repeat it. */}
+              <Logo variant="icon" size={32} className="lg:hidden" />
               <div className="min-w-0 flex-1">
                 {greeting ? (
                   <>
-                    <p className="font-bangla truncate text-sm font-semibold leading-tight">
+                    <p className="font-bangla truncate text-sm font-semibold leading-tight lg:text-2xl lg:tracking-tight">
                       {greeting.bn}
                     </p>
-                    <p className="truncate text-[11px] text-muted-foreground">{greeting.en}</p>
+                    <p className="truncate text-[11px] text-muted-foreground lg:mt-1 lg:text-sm">
+                      {/* On a desktop the header has room to say what day it is,
+                          which the phone header has never had. */}
+                      {todayLabel ? (
+                        <>
+                          <span className="lg:hidden">{greeting.en}</span>
+                          <span className="hidden lg:inline">{todayLabel}</span>
+                        </>
+                      ) : (
+                        greeting.en
+                      )}
+                    </p>
                   </>
                 ) : (
                   <div className="space-y-1" aria-hidden="true">
-                    <div className="h-4 w-24 animate-pulse rounded-full bg-muted" />
+                    <div className="h-4 w-24 animate-pulse rounded-full bg-muted lg:h-7 lg:w-40" />
                     <div className="h-3 w-16 animate-pulse rounded-full bg-muted" />
                   </div>
                 )}
@@ -752,7 +786,7 @@ export function HomeRoute() {
                   onChange={changeInstitute}
                 />
               ) : (
-                <span className="inline-flex h-9 max-w-[9rem] shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[11px] font-semibold">
+                <span className="inline-flex h-9 max-w-[9rem] shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[11px] font-semibold lg:max-w-[16rem] lg:px-3.5 lg:text-xs">
                   <Building2 className="size-3.5 shrink-0 text-primary" />
                   <span className="truncate">{institute.name}</span>
                 </span>
@@ -814,8 +848,15 @@ export function HomeRoute() {
                 tall as the viewport, so centring left a band of empty card
                 below the content. The card takes its own height and the
                 tiles fill the rest of the column, so a short status (all
-                classes done) does not leave a tall empty box. */}
-            <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.4fr)] lg:items-start lg:gap-6 xl:gap-8">
+                classes done) does not leave a tall empty box.
+
+                From a laptop up the card is the page's hero and takes the
+                full column width, with the tiles in a four-across grid
+                beneath it. Side by side — the arrangement below 1024px — the
+                card was left in a narrow column with the tile grid squeezed
+                into the other half, which is what made the tiles unreadable
+                at a desktop width. */}
+            <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-4 lg:mt-8 lg:gap-6">
               <HomeStatusCard
                 profile={studentProfile}
                 leaveAt={studentJourney?.leaveAt ?? null}

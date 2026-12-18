@@ -14,12 +14,15 @@ export function todayClassCount(routine: Routine | null, now: Date): number | nu
   return blocksForDay(routine, day).length;
 }
 
+/** One formatter for the module — see the note in `routine.ts`. */
+const DHAKA_WEEKDAY = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Dhaka",
+  weekday: "short",
+});
+
 /** The Dhaka weekday of an instant, or null on Friday and Saturday. */
 export function dhakaDayOf(now: Date): Day | null {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Dhaka",
-    weekday: "short",
-  }).formatToParts(now);
+  const parts = DHAKA_WEEKDAY.formatToParts(now);
   const raw = parts.find((p) => p.type === "weekday")?.value ?? "";
   const map: Record<string, Day> = {
     Sun: "Sun",

@@ -42,6 +42,14 @@ function toMs(minuteOfDay: number, now: Date): number {
   return anchor + minuteOfDay * MS_PER_MINUTE;
 }
 
+/** One formatter for the module — see the note in `routine.ts`. */
+const DHAKA_DATE = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Dhaka",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 /**
  * The absolute instant of 00:00 Dhaka on the given weekday.
  *
@@ -49,12 +57,7 @@ function toMs(minuteOfDay: number, now: Date): number {
  * the start of the current Dhaka day.
  */
 function dayAnchorMs(_day: Day, now: Date): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Dhaka",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
+  const parts = DHAKA_DATE.formatToParts(now);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "0";
   const year = Number(get("year"));
   const month = Number(get("month"));
