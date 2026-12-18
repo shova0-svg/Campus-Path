@@ -109,19 +109,29 @@ export function blocksForDay(routine: Routine, day: Day): ResolvedBlock[] {
     .map((b) => resolveBlock(routine, b));
 }
 
+/**
+ * One formatter for the whole module.
+ *
+ * Building an `Intl.DateTimeFormat` is the expensive part — far more than
+ * formatting with it — and this is called several times per clock tick from
+ * the countdown. A formatter holds no per-call state, so reusing one instance
+ * is safe and returns exactly the same parts.
+ */
+const DHAKA_CLOCK = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Dhaka",
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 /** Asia/Dhaka (UTC+6) — never uses the device timezone. */
 export function dhakaNow(now: Date = new Date()): {
   day: Day | null;
   weekday: string;
   minute: number;
 } {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Dhaka",
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(now);
+  const parts = DHAKA_CLOCK.formatToParts(now);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   const weekday = get("weekday");
   const day = (["Sun", "Mon", "Tue", "Wed", "Thu"] as const).find((d) => d === weekday) ?? null;

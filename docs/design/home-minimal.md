@@ -112,30 +112,43 @@ removed — they are paragraphs, and the brief forbids paragraphs on Home.
 ┌────────┬──────────────────────────────────────────────────────────────┐
 │        │ ▓ Top bar (shell)                                          │
 │ Side   ├──────────────────────────────────────────────────────────────┤
-│ bar    │  (◈) শুভ সকাল / Good morning              [RGPIT] ●          │
+│ bar    │  শুভ সকাল                                [RGPIT] ●          │
+│        │  বুধবার ১৬ ডিসেম্বর                                             │
 │        │                                                               │
-│        │  ╭────────────────────────╮  ╭────────┐╭────────┐╭────────┐ │
-│        │  │ এখন চলছে / Now         │  │ রুটিন ││ আপডেট ││ স্ক্যান │ │
-│        │  │ কম্পিউটার নেটওয়ার্ক    │  ╰────────╯╰────────╯╰────────╯ │
-│        │  │ [Room 2302]            │  ╭────────┐╭────────┐╭────────┐ │
-│        │  │ শেষ হতে ৬৪ মিনিট বাকি   │  │  ম্যাপ  ││ শিক্ষক ││ এখন    │ │
-│        │  │ ▬▬▬▬▬▬▬░░░░░░░░░░░░░  │  ╰────────╯╰────────╯╰────────╯ │
-│        │  │ (tappable → journey)   │  ╭────────┐╭────────┐╭────────┐ │
-│        │  ╰────────────────────────╯  │ নোটিশ ││ জায়গা  ││        │ │
-│        │                               ╰────────╯╰────────╯╯────────┯┘ │
+│        │  ╭──────────────────────────────────────────────────────────╮ │
+│        │  │ এখন চলছে / NOW                          8:00 AM – 8:45 AM │ │
+│        │  │ Environmental Studies                 ধাপে ধাপে দেখুন ›   │ │
+│        │  │ [Room 2302] [শেষ হতে ১৫ মিনিট বাকি]                        │ │
+│        │  │ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬░░░░░░░░░░                          │ │
+│        │  ╰──────────────────────────────────────────────────────────╯ │
+│        │                                                               │
+│        │  ╭────────╮╭────────╮╭────────╮╭────────╮                   │
+│        │  │ রুটিন  ││ আপডেট ││ স্ক্যান ││  ম্যাপ   │                   │
+│        │  ╰────────╯╰────────╯╰────────╯╰────────╯                   │
+│        │  ╭────────╮╭────────╮╭────────╮╭────────╮                   │
+│        │  │ শিক্ষক ││ এখন    ││ নোটিশ ││ জায়গা  │                   │
+│        │  ╰────────╯╰────────╯╰────────╯╰────────╯                   │
 └────────┴──────────────────────────────────────────────────────────────┘
 ```
 
-Status card on the left (larger), tiles in a 3–4 column grid on the right.
-Home content is centred, max width 1100px.
+**As built.** The card and the tiles are stacked at every breakpoint — one
+column, card above, grid below. The side-by-side arrangement (`0.85fr /
+1.4fr`) that preceded it gave the tile grid half the column, which at a
+desktop width left each tile about 120px wide: the Bangla labels wrapped one
+word per line and the grid read as noise rather than as navigation.
 
-**As built.** The desktop grid is `0.85fr / 1.4fr` with `items-start`: the
-status card takes its own height and the tile grid fills the rest of the
-column. Centring the row (the first attempt) left a band of empty card below
-the content, because the shell frame is as tall as the viewport; stretching
-both columns to the same height made a short status — "all classes done" —
-sit in a tall empty box. The tiles use `items-start` for the same reason, so
-each row is only as tall as its tiles need.
+The frame is also gone from a laptop up. Below 1024px Home still sits in its
+rounded card on the page background, which is what a tablet has room for;
+above it the shell already supplies the background and the sidebar, so a
+second card inside only added a border, a shadow and a strip of empty space
+below the fold. The content column now uses the shell's own container
+(`.home-column` in `styles.css`): it stops growing at 1280px — 1440px on a
+wide screen — so Home lines up with every other signed-in screen.
+
+At desktop the tiles drop their shadow, their 24px radius and their tinted
+icon squares, and the badge is not repeated when the live line already
+carries the number. Eight shadowed cards in four colours competed with the
+status card, which is the one thing on the page that should stand out.
 
 The Home content wrapper adds no bottom padding of its own. The shell's
 `<main>` already reserves `5.5rem` for the fixed bottom tab bar

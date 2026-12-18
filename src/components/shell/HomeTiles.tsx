@@ -146,11 +146,14 @@ export function HomeTiles({
   ];
 
   return (
-    // `items-start` keeps each row at the tiles' own height. The grid shares
-    // its column with the status card, which is taller; without this the rows
-    // would stretch to that height and every tile would sit in a tall, mostly
-    // empty box.
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-2.5 min-[600px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+    // `items-start` keeps each row at the tiles' own height, so a tile with no
+    // live value does not sit in a box stretched to its neighbours.
+    //
+    // The column count follows the viewport, not the width of the tile grid:
+    // two on a phone, three from 600px, four from a laptop up, where the
+    // status card has moved above the grid and the tiles have the whole
+    // content column to themselves.
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-2.5 min-[600px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[repeat(4,minmax(0,1fr))] lg:gap-4">
       {tiles.map((tile) => (
         <TileButton key={tile.id} tile={tile} onOpenPanel={onOpenPanel} />
       ))}
@@ -168,39 +171,60 @@ function TileButton({ tile, onOpenPanel }: { tile: Tile; onOpenPanel: (panel: Pa
 
   const content = (
     <>
-      <span className="flex items-start justify-between gap-2">
-        <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", tile.tone)}>
-          <Icon className="size-5" />
+      <span className="flex items-start justify-between gap-2 lg:shrink-0">
+        {/* On a phone the icon sits in a tinted square, which is what makes a
+            small tile readable at arm's length. On a desktop grid it is a plain
+            glyph: eight tinted squares in four colours read as decoration
+            rather than as navigation. */}
+        <span
+          className={cn(
+            "grid size-10 shrink-0 place-items-center rounded-xl",
+            tile.tone,
+            "lg:size-5 lg:rounded-none lg:bg-transparent lg:text-muted-foreground",
+          )}
+        >
+          <Icon className="size-5 lg:size-4" />
         </span>
+        {/* The badge repeats the number the live line already says. On a
+            desktop grid the live line is always in view, so the badge is
+            dropped rather than shown twice. */}
         {tile.badge ? (
-          <span className="rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">
+          <span className="rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground lg:hidden">
             {bnNumber(tile.badge)}
           </span>
         ) : null}
       </span>
-      <span className="mt-2.5 block min-w-0 break-words text-[15px] font-semibold leading-tight">
-        {tile.label}
-      </span>
-      <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-        {tile.caption}
-      </span>
-      {tile.detail === null ? (
-        // The data is still loading: a placeholder of the same height, never
-        // a made-up number.
-        <span className="mt-1 block h-3 w-16 animate-pulse rounded-full bg-primary/10" />
-      ) : (
-        <span className="mt-1 block truncate text-[11px] font-medium text-primary">
-          {tile.detail}
+      {/* One wrapper for the three text lines, so from a laptop up they stay
+          stacked beside the glyph instead of each becoming its own column. */}
+      <span className="mt-2.5 block min-w-0 lg:mt-0 lg:flex-1">
+        <span className="block min-w-0 break-words text-[15px] font-semibold leading-tight">
+          {tile.label}
         </span>
-      )}{" "}
+        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+          {tile.caption}
+        </span>
+        {tile.detail === null ? (
+          // The data is still loading: a placeholder of the same height, never
+          // a made-up number.
+          <span className="mt-1 block h-3 w-16 animate-pulse rounded-full bg-primary/10" />
+        ) : (
+          <span className="mt-1 block truncate text-[11px] font-medium text-primary">
+            {tile.detail}
+          </span>
+        )}
+      </span>
     </>
   );
 
   // The grid stretches a tile to the height of its row, which on a wide
   // screen is taller than the tile needs. Centring the content in that box
   // keeps the tile from looking half-empty.
+  //
+  // From a laptop up the tile becomes a row — glyph, then the three lines —
+  // and loses its shadow: eight shadowed cards compete with the status card,
+  // which is the one thing on the page that should stand out.
   const className =
-    "flex min-w-0 min-h-[7.5rem] flex-col justify-center rounded-2xl border border-border bg-card p-3 text-left shadow-[var(--shadow-card)] transition-colors hover:border-primary/30 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98]";
+    "flex min-w-0 min-h-[7.5rem] flex-col justify-center rounded-2xl border border-border bg-card p-3 text-left shadow-[var(--shadow-card)] transition-colors hover:border-primary/30 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] lg:min-h-[6.25rem] lg:flex-row lg:items-center lg:justify-start lg:gap-3.5 lg:rounded-xl lg:p-4 lg:shadow-none";
 
   if (tile.onScan) {
     return (
