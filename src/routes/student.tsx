@@ -116,7 +116,11 @@ function StudentPage() {
 
   return (
     <PageFrame>
-      <div className="w-full space-y-5">
+      {/* One column on a phone and tablet. From a laptop up the account sits in
+          a narrow rail on the left and the class journey takes the rest, so
+          neither the identity rows nor the walking route stretch across the
+          whole 1280px container. */}
+      <div className="w-full space-y-5 lg:grid lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:space-y-0">
         {/* Account Center: identity, grouped settings links, sign out. */}
         <AccountCenter />
 
@@ -132,7 +136,7 @@ function StudentPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="w-full text-muted-foreground"
+                  className="w-full text-muted-foreground lg:w-auto"
                   onClick={() =>
                     openFeedback({
                       category: "wrong_routine",
@@ -152,14 +156,14 @@ function StudentPage() {
 
             <Button
               variant={remindersOn ? "emerald" : "outline"}
-              className="w-full"
+              className="w-full lg:w-auto"
               onClick={() => void handleTogglePush()}
             >
               <Bell className="size-4" />{" "}
               {remindersOn ? `${t("reminderEnabled")} — ${t("on")}` : t("reminderEnabled")}
             </Button>
             {iosHint ? (
-              <p className="text-center font-bangla text-[11px] text-muted-foreground">
+              <p className="text-center font-bangla text-[11px] text-muted-foreground lg:text-left">
                 iPhone-e push-er jonno app-ta Home Screen-e add koro (Share → Add to Home Screen)।
               </p>
             ) : null}
@@ -170,9 +174,11 @@ function StudentPage() {
           <StudentSetup onLogin={login} onEnablePush={handleTogglePush} />
         )}
 
-        {/* Escape hatch for changing class details without leaving the page. */}
+        {/* Escape hatch for changing class details without leaving the page. A
+            phone has no other way to reach the form; from a laptop up the
+            settings list beside it already opens the same screen. */}
         {profile ? (
-          <details className="rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
+          <details className="rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] lg:hidden">
             <summary className="cursor-pointer px-4 py-3 text-xs font-semibold text-muted-foreground">
               {t("editProfile")}
             </summary>

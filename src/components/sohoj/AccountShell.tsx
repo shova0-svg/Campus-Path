@@ -57,8 +57,12 @@ export function AccountShell({
         </aside>
 
         <div className="w-full max-w-[720px] space-y-5">
-          <header className="flex items-center gap-2">
-            <Link to={backTo} aria-label={backLabel ?? t("backToAccount")} className="lg:hidden">
+          {/* From a laptop up the shell's top bar already carries a language
+              toggle, so this row would only repeat it. The back link is a
+              phone affordance — the settings list beside the panel is the way
+              back on a desktop. */}
+          <header className="flex items-center gap-2 lg:hidden">
+            <Link to={backTo} aria-label={backLabel ?? t("backToAccount")}>
               <Button variant="ghost" size="sm" className="-ml-2 gap-1 text-muted-foreground">
                 <ArrowLeft /> <span>{backLabel ?? t("back")}</span>
               </Button>
@@ -70,8 +74,10 @@ export function AccountShell({
           </header>
 
           <div className="space-y-1 px-1">
-            <h1 className="font-display text-xl font-semibold">{title}</h1>
-            {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : null}
+            <h1 className="font-display text-xl font-semibold lg:text-2xl">{title}</h1>
+            {subtitle ? (
+              <p className="text-xs text-muted-foreground lg:text-sm">{subtitle}</p>
+            ) : null}
           </div>
 
           {children}
@@ -96,7 +102,7 @@ export function SettingsCard({
   return (
     <section
       className={cn(
-        "space-y-4 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)]",
+        "space-y-4 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] lg:space-y-5 lg:p-6",
         className,
       )}
     >

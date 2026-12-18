@@ -140,14 +140,17 @@ export function EditProfilePage() {
   return (
     <AccountShell title={t("editProfileTitle")}>
       <SettingsCard>
-        <div className="flex items-center gap-4">
-          <Avatar className="size-20 shrink-0 border border-border">
+        <div className="flex items-center gap-4 lg:gap-5">
+          <Avatar className="size-20 shrink-0 border border-border lg:size-16">
             {avatarSrc ? <AvatarImage src={avatarSrc} alt="" /> : null}
             <AvatarFallback className="bg-primary-soft text-lg font-semibold text-primary">
               {initials(name || displayName || "", email)}
             </AvatarFallback>
           </Avatar>
-          <div className="min-w-0 flex-1 space-y-2">
+          {/* From a laptop up the two photo actions sit side by side at their
+              own width. Stacked and stretched to the panel they read as two
+              full-width bars beside an 80px avatar. */}
+          <div className="min-w-0 flex-1 space-y-2 lg:flex lg:items-center lg:gap-2 lg:space-y-0">
             <input
               ref={fileRef}
               type="file"
@@ -162,7 +165,7 @@ export function EditProfilePage() {
               type="button"
               variant="outline"
               size="sm"
-              className="w-full gap-2"
+              className="w-full gap-2 lg:w-auto"
               disabled={uploading}
               onClick={() => fileRef.current?.click()}
             >
@@ -174,7 +177,7 @@ export function EditProfilePage() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="w-full gap-2 text-destructive hover:text-destructive"
+                className="w-full gap-2 text-destructive hover:text-destructive lg:w-auto"
                 onClick={() => void handleRemovePhoto()}
               >
                 <Trash2 className="size-4" /> {t("removePhoto")}
@@ -193,7 +196,10 @@ export function EditProfilePage() {
           void handleSave();
         }}
       >
-        <SettingsCard>
+        {/* Two columns from a laptop up, so the three short fields share the
+            width instead of each stretching across the whole panel. The card
+            itself becomes the grid; below that it keeps stacking as before. */}
+        <SettingsCard className="lg:grid lg:grid-cols-2 lg:gap-x-5 lg:gap-y-5 lg:space-y-0">
           <div className="space-y-1.5">
             <Label htmlFor="profile-name" className="text-xs">
               {t("displayName")}
@@ -233,11 +239,13 @@ export function EditProfilePage() {
           </div>
         </SettingsCard>
 
-        <div className="flex items-center gap-2">
+        {/* A form action, so it is sized to its label on a desktop. Stretched
+            to the panel it looked like a banner rather than a button. */}
+        <div className="flex items-center gap-2 lg:mt-4">
           <Button
             type="submit"
             variant="emerald"
-            className="w-full gap-2"
+            className="w-full gap-2 lg:w-auto lg:min-w-40 lg:px-6"
             // The button is disabled only while the save is running or when
             // nothing has changed — never for any other reason.
             disabled={saving || unchanged}

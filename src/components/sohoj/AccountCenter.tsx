@@ -95,7 +95,9 @@ export function AccountCenter() {
             </span>
           ) : null}
         </div>
-        <LanguageToggle showLabel={false} variant="ghost" />
+        {/* The shell's top bar already carries a language toggle from a laptop
+            up, so this one would be the second on the same screen. */}
+        <LanguageToggle showLabel={false} variant="ghost" className="lg:hidden" />
       </header>
 
       {/* Identity facts. */}
@@ -149,8 +151,10 @@ export function AccountCenter() {
           />
         </div>
         {/* On a laptop the same rows sit in a sidebar beside the open panel, so
-            the phone list and the desktop list stay in step. */}
-        <div className="hidden px-4 py-3 lg:block">
+            the phone list and the desktop list stay in step. The card's own
+            padding would make the list a tall, mostly empty box here — the
+            rows already carry their own. */}
+        <div className="hidden p-2 lg:block">
           <AccountNav />
         </div>
       </AccountSection>
@@ -175,12 +179,12 @@ export function AccountCenter() {
       <div className="space-y-2 pt-1">
         <Button
           variant="outline"
-          className="w-full gap-2 text-destructive hover:text-destructive"
+          className="w-full gap-2 text-destructive hover:text-destructive lg:w-auto"
           onClick={() => void signOut()}
         >
           <LogOut className="size-4" /> {t("signOut")}
         </Button>
-        <p className="text-center text-[10px] text-muted-foreground">
+        <p className="text-center text-[10px] text-muted-foreground lg:text-left">
           {language === "bn" ? "অ্যাকাউন্ট সেন্টার" : "Account Center"} · Campus Path
         </p>
       </div>
