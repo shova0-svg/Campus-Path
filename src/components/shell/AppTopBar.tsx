@@ -37,10 +37,26 @@ export function AppTopBar({ compact = false, onSearchClick }: Props) {
           <Search className="size-4" aria-hidden="true" />
         </Button>
       ) : (
-        <div className="flex min-w-0 max-w-md flex-1 items-center gap-2 rounded-md border border-border bg-background px-3 text-muted-foreground">
+        // A button, not a div: it has to be reachable by mouse and keyboard,
+        // and it has to announce itself as the search control it is. The
+        // placeholder text stays inside it so the bar still reads as a field.
+        <button
+          type="button"
+          onClick={onSearchClick}
+          aria-label={t("navSearch")}
+          className="flex h-10 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-xl border border-border bg-background px-3.5 text-left text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
           <Search className="size-4 shrink-0" aria-hidden="true" />
           <span className="truncate text-sm">{t("navSearchPlaceholder")}</span>
-        </div>
+          {/* The shortcut is a hint for the eye only — the button already
+              announces itself as the search control. */}
+          <kbd
+            aria-hidden="true"
+            className="ml-auto hidden shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-sans text-2xs font-semibold text-muted-foreground lg:inline-block"
+          >
+            ⌘K
+          </kbd>
+        </button>
       )}
 
       <div className="ml-auto flex shrink-0 items-center gap-2">

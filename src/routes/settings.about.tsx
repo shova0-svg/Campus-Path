@@ -17,11 +17,11 @@ function AboutPage() {
 
   return (
     <AccountShell title={t("aboutTitle")}>
-      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-(--shadow-card)">
         <Logo variant="icon" size={40} />
         <div className="min-w-0">
           <p className="font-display truncate text-sm font-semibold">Campus Path</p>
-          <p className="truncate text-[11px] text-muted-foreground">
+          <p className="truncate text-2xs text-muted-foreground">
             ক্যাম্পাস পাথ · {t("version")} {APP_VERSION}
           </p>
         </div>

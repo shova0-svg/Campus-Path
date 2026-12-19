@@ -38,7 +38,7 @@ function instituteName(id: string): string {
   return INSTITUTES.find((i) => i.id === id)?.name ?? id;
 }
 
-export function AccountCenter() {
+export function AccountCenter({ page = "student" }: { page?: string }) {
   const { user, displayName, signOut } = useAuth();
   const { t, language } = usePreferences();
   const { isCr: isCrUser } = useCrRole();
@@ -165,7 +165,7 @@ export function AccountCenter() {
           icon={<MessageSquare className="size-4" />}
           label={t("sendFeedback")}
           hint={t("sendFeedbackHint")}
-          onClick={() => openFeedback({ page: "student" })}
+          onClick={() => openFeedback({ page })}
         />
         <AccountRow
           icon={<Info className="size-4" />}

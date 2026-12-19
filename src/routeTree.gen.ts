@@ -22,6 +22,7 @@ import { Route as StudentRouteImport } from './routes/student'
 import { Route as TeachersRouteImport } from './routes/teachers'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as UpdatesRouteImport } from './routes/updates'
+import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SettingsAboutRouteImport } from './routes/settings.about'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
 import { Route as SettingsClassRouteImport } from './routes/settings.class'
@@ -99,6 +100,11 @@ const UpdatesRoute = UpdatesRouteImport.update({
   id: '/updates',
   path: '/updates',
   getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsAboutRoute = SettingsAboutRouteImport.update({
   id: '/about',
@@ -186,6 +192,7 @@ export interface FileRoutesByFullPath {
   '/shop/new': typeof ShopNewRoute
   '/shop/requests': typeof ShopRequestsRoute
   '/shop/wishlist': typeof ShopWishlistRoute
+  '/settings/': typeof SettingsIndexRoute
   '/shop/': typeof ShopIndexRoute
 }
 export interface FileRoutesByTo {
@@ -195,7 +202,6 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/right-now': typeof RightNowRoute
-  '/settings': typeof SettingsRouteWithChildren
   '/setup': typeof SetupRoute
   '/student': typeof StudentRoute
   '/teachers': typeof TeachersRoute
@@ -212,6 +218,7 @@ export interface FileRoutesByTo {
   '/shop/new': typeof ShopNewRoute
   '/shop/requests': typeof ShopRequestsRoute
   '/shop/wishlist': typeof ShopWishlistRoute
+  '/settings': typeof SettingsIndexRoute
   '/shop': typeof ShopIndexRoute
 }
 export interface FileRoutesById {
@@ -240,6 +247,7 @@ export interface FileRoutesById {
   '/shop/new': typeof ShopNewRoute
   '/shop/requests': typeof ShopRequestsRoute
   '/shop/wishlist': typeof ShopWishlistRoute
+  '/settings/': typeof SettingsIndexRoute
   '/shop/': typeof ShopIndexRoute
 }
 export interface FileRouteTypes {
@@ -269,6 +277,7 @@ export interface FileRouteTypes {
     | '/shop/new'
     | '/shop/requests'
     | '/shop/wishlist'
+    | '/settings/'
     | '/shop/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -278,7 +287,6 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/reset-password'
     | '/right-now'
-    | '/settings'
     | '/setup'
     | '/student'
     | '/teachers'
@@ -295,6 +303,7 @@ export interface FileRouteTypes {
     | '/shop/new'
     | '/shop/requests'
     | '/shop/wishlist'
+    | '/settings'
     | '/shop'
   id:
     | '__root__'
@@ -322,6 +331,7 @@ export interface FileRouteTypes {
     | '/shop/new'
     | '/shop/requests'
     | '/shop/wishlist'
+    | '/settings/'
     | '/shop/'
   fileRoutesById: FileRoutesById
 }
@@ -434,6 +444,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UpdatesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/': {
+      id: '/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/about': {
       id: '/settings/about'
       path: '/about'
@@ -527,6 +544,7 @@ interface SettingsRouteChildren {
   SettingsClassRoute: typeof SettingsClassRoute
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
   SettingsProfileRoute: typeof SettingsProfileRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
@@ -535,6 +553,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsClassRoute: SettingsClassRoute,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
   SettingsProfileRoute: SettingsProfileRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
 }
 
 const SettingsRouteWithChildren = SettingsRoute._addFileChildren(

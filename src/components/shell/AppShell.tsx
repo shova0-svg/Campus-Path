@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { AppSidebar } from "@/components/shell/AppSidebar";
 import { AppTopBar } from "@/components/shell/AppTopBar";
@@ -10,6 +10,15 @@ import { currentShopInstitute } from "@/lib/shop-scope";
 import { safeGet, safeSet } from "@/lib/storage";
 
 const SIDEBAR_COLLAPSED_KEY = "campus-path-sidebar-collapsed-v1";
+
+/**
+ * The search results dialog, loaded on the first search rather than with the
+ * shell: it pulls the teacher directory and the campus resources, which most
+ * sessions never need.
+ */
+const GlobalSearch = lazy(() =>
+  import("@/components/shell/GlobalSearch").then((m) => ({ default: m.GlobalSearch })),
+);
 
 interface Props {
   children: ReactNode;
@@ -44,9 +53,24 @@ export function AppShell({ children, activeTab, onTabSelect, isAdmin, isCr, onAc
   // The collapsed state is only known after mount, so the server-rendered
   // markup and the first client render stay identical.
   const [collapsed, setCollapsed] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     setCollapsed(safeGet(SIDEBAR_COLLAPSED_KEY) === "1");
+  }, []);
+
+  // ⌘K / Ctrl+K opens the search from anywhere. It is ignored while a field
+  // has focus, where the browser's own shortcuts and plain typing matter more.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.matches("input, textarea, select, [contenteditable]")) return;
+      event.preventDefault();
+      setSearchOpen(true);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   function toggleCollapsed() {
@@ -104,7 +128,9 @@ export function AppShell({ children, activeTab, onTabSelect, isAdmin, isCr, onAc
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {showTopBar && <AppTopBar compact={mode === "tablet"} />}
+        {showTopBar && (
+          <AppTopBar compact={mode === "tablet"} onSearchClick={() => setSearchOpen(true)} />
+        )}
 
         <div className="flex min-w-0 flex-1">
           <main
@@ -130,6 +156,14 @@ export function AppShell({ children, activeTab, onTabSelect, isAdmin, isCr, onAc
       {showBottomBar && (
         <BottomTabBar active={activeTab} isAdmin={isAdmin} isCr={isCr} onSelect={onTabSelect} />
       )}
+
+      {/* Mounted only while it is open, so the dialog never ships its data
+          reads to a session that never searches. */}
+      {searchOpen ? (
+        <Suspense fallback={null}>
+          <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }
